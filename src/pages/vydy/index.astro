@@ -5,6 +5,7 @@ import { species, DIVISIONS } from '../../data/species';
 import { OBLASTS, oblastLabel, REGIONS } from '../../data/geo';
 import { traits, LABELS } from '../../data/traits';
 import rarityRaw from '../../data/rarity.json';
+import { photoCount } from '../../data/photos';
 const rarity = rarityRaw as Record<string, string[]>;
 const RARE_ZONES = ['Мішанолісова зона', 'Неморальна зона', 'Лісостепова зона', 'Степова зона', 'Українські Карпати', 'Гірський Крим'];
 const band = (v: unknown) => typeof v === 'number' ? (v <= 3 ? 'low' : v <= 6 ? 'mid' : 'high') : '';
@@ -40,6 +41,7 @@ const sorted = [...species].sort((a, b) => a.name.localeCompare(b.name));
       <option value="*">Регіонально рідкісні в будь-якій зоні</option>
       {RARE_ZONES.map((z) => <option value={z}>Рідкісні: {z}</option>)}</select>
     <label class="chk"><input type="checkbox" name="redbook" /> лише Червона книга</label>
+    <label class="chk"><input type="checkbox" name="photo" /> лише з фото</label>
   </form>
 
   <table class="list">
@@ -48,10 +50,11 @@ const sorted = [...species].sort((a, b) => a.name.localeCompare(b.name));
       {sorted.map((s) => (
         <tr data-q={`${s.name} ${s.uk} ${s.synonyms}`.toLowerCase()} data-division={s.division} data-family={s.family}
             data-regions={s.regions.join('|')} data-oblasts={s.oblasts.join('|')} data-redbook={s.redbook ? '1' : ''}
+            data-photo={photoCount[s.slug] ? '1' : ''}
             data-rare={(rarity[s.slug] ?? []).join('|')}
             data-lform={traits[s.slug]?.lform ?? ''} data-indL={band(traits[s.slug]?.indL)}
             data-indF={band(traits[s.slug]?.indF)} data-indR={band(traits[s.slug]?.indR)}>
-          <td><a class="lat" href={`${base}vydy/${s.slug}/`}>{s.name}</a>{s.redbook && <span class="tag red" title="Червона книга України">ЧКУ</span>}{rarity[s.slug] && <span class="tag rare" title={`Регіонально рідкісний: ${rarity[s.slug].join(', ')}`}>РР</span>}</td>
+          <td><a class="lat" href={`${base}vydy/${s.slug}/`}>{s.name}</a>{s.redbook && <span class="tag red" title="Червона книга України">ЧКУ</span>}{photoCount[s.slug] && <span class="ph" title={`Є фото (${photoCount[s.slug]})`} aria-label="Є фото"><svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path fill="currentColor" d="M9 4 7.2 6H4a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-3.2L15 4H9Zm3 4.5a4.5 4.5 0 1 1 0 9 4.5 4.5 0 0 1 0-9Zm0 2a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5Z"/></svg></span>}{rarity[s.slug] && <span class="tag rare" title={`Регіонально рідкісний: ${rarity[s.slug].join(', ')}`}>РР</span>}</td>
           <td>{s.uk}</td><td>{s.family}</td><td class="num">{s.oblasts.length}</td>
         </tr>
       ))}
@@ -69,6 +72,7 @@ const sorted = [...species].sort((a, b) => a.name.localeCompare(b.name));
   .num { text-align: right; }
   .tag { margin-left: 6px; font-size: .75rem; }
   .tag.rare { background: #fdf0d5; color: #7a4b00; }
+  .ph { display: inline-flex; vertical-align: -2px; margin-left: 6px; color: var(--accent); }
 </style>
 <script>
   const form = document.getElementById('filters') as HTMLFormElement;
@@ -88,6 +92,7 @@ const sorted = [...species].sort((a, b) => a.name.localeCompare(b.name));
         && (!f.get('region') || regionMatch(d.regions!, String(f.get('region'))))
         && (!f.get('oblast') || d.oblasts!.split('|').includes(String(f.get('oblast'))))
         && (!f.get('redbook') || d.redbook === '1')
+        && (!f.get('photo') || d.photo === '1')
         && (!f.get('rare') || (f.get('rare') === '*' ? !!d.rare : (d.rare || '').split('|').some((z) => z.startsWith(String(f.get('rare'))))))
         && ['lform', 'indL', 'indF', 'indR'].every((k) => !f.get(k) || tr.getAttribute('data-' + k) === f.get(k));
       tr.hidden = !ok; if (ok) n++;
