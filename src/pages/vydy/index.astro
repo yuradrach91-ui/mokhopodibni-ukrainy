@@ -1,5 +1,6 @@
 ---
 import Base from '../../layouts/Base.astro';
+import PhotoBand from '../../components/PhotoBand.astro';
 import { species, DIVISIONS } from '../../data/species';
 import { OBLASTS, oblastLabel, REGIONS } from '../../data/geo';
 import { traits, LABELS } from '../../data/traits';
@@ -14,6 +15,7 @@ const families = [...new Set(species.map((s) => s.family))].sort();
 const sorted = [...species].sort((a, b) => a.name.localeCompare(b.name));
 ---
 <Base title="Види" description="Перелік мохоподібних України з фільтрами за систематикою, регіонами й областями.">
+  <PhotoBand src="img/banner-vydy.jpg" alt="Мох у щілинах черепиці" height="160px" />
   <h1>Види мохоподібних України</h1>
   <p class="muted">За Продромусом (2022). Показано <b id="count">{species.length}</b> з {species.length}.</p>
 

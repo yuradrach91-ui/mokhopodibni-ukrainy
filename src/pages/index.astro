@@ -1,15 +1,20 @@
 ---
 import Base from '../layouts/Base.astro';
+import PhotoBand from '../components/PhotoBand.astro';
 import { species } from '../data/species';
 const base = import.meta.env.BASE_URL.replace(/\/?$/, '/');
 const n = (d: string) => species.filter((s) => s.division === d).length;
+const gallery = ['6310', '6358', '6311', '6376', '6306', '6367', '6353', '6375', '6360', '6365', '6356', '6312'];
 ---
 <Base title="Головна">
-  <section class="hero">
-    <h1>Мохоподібні України</h1>
-    <p class="lead">Відкритий довідник про мохи, печіночники й антоцероти України: їхнє різноманіття, екологію та поширення на картосхемах.</p>
-    <p><a class="btn" href={`${base}vydy/`}>Перейти до переліку видів</a></p>
-  </section>
+  <PhotoBand src="img/hero.jpg" alt="Подушка моху на черепиці" height="clamp(340px, 58vh, 560px)" position="center 55%">
+    <div class="hero wrap">
+      <h1>Мохоподібні України</h1>
+      <p class="lead">Відкритий довідник про мохи, печіночники й антоцероти України: їхнє різноманіття, екологію та поширення.</p>
+      <p><a class="btn" href={`${base}vydy/`}>Перейти до переліку видів</a></p>
+    </div>
+  </PhotoBand>
+
   <section class="stats">
     <div><b>{species.length}</b><span>видів</span></div>
     <div><b>{n('BRYOPHYTA')}</b><span>мохів</span></div>
@@ -17,22 +22,44 @@ const n = (d: string) => species.filter((s) => s.division === d).length;
     <div><b>{n('ANTHOCEROTOPHYTA')}</b><span>антоцероти</span></div>
     <div><b>{species.filter((s) => s.redbook).length}</b><span>у Червоній книзі</span></div>
   </section>
+
+  <section class="about">
+    <div>
+      <h2>Що є на сайті</h2>
+      <ul>
+        <li>сторінка кожного виду з картосхемою поширення за областями;</li>
+        <li>знахідки з <a href="https://www.gbif.org">GBIF</a> та <a href="https://www.inaturalist.org">iNaturalist</a> на тій самій карті;</li>
+        <li>екологічні шкали, субстрати, життєві форми й стратегії видів;</li>
+        <li>пошук і фільтри за систематикою, регіонами, областями та екологією;</li>
+        <li><a href={`${base}pro-mokhopodibni/`}>загальні відомості</a> про мохоподібні.</li>
+      </ul>
+    </div>
+  </section>
+
   <section>
-    <h2>Що є на сайті</h2>
-    <ul>
-      <li>сторінка кожного виду з картосхемою поширення за областями;</li>
-      <li>точки знахідок із міжнародної бази <a href="https://www.gbif.org">GBIF</a> на тій самій карті;</li>
-      <li>пошук і фільтри за систематикою, природними регіонами й областями;</li>
-      <li><a href={`${base}pro-mokhopodibni/`}>загальні відомості</a> про мохоподібні.</li>
-    </ul>
+    <h2>Мохи поруч із нами</h2>
+    <p class="muted">Мохоподібні ростуть не лише в лісах і на болотах. Їх легко знайти на черепиці, бетоні, між плитками тротуару й на корі міських дерев.</p>
+    <div class="gallery">
+      {gallery.map((g) => <img src={`${base}img/g-${g}.jpg`} alt="Мохоподібні в місті" loading="lazy" width="700" height="700" />)}
+    </div>
+    <p class="muted small">Фото: Ольга Аторвін.</p>
   </section>
 </Base>
 <style>
-  .hero { padding: 24px 0 8px; }
-  .lead { font-size: 1.15rem; max-width: 640px; }
-  .btn { display: inline-block; background: var(--accent); color: #fff; padding: 9px 18px; border-radius: 6px; text-decoration: none; }
-  .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 12px; margin: 24px 0; }
+  .hero { width: 100%; padding-bottom: 36px; color: #fff; text-shadow: 0 1px 12px rgba(0,0,0,.55); }
+  .hero h1 { font-size: clamp(2.1rem, 5vw, 3.3rem); line-height: 1.05; margin: 0 0 10px; }
+  .lead { font-size: 1.15rem; max-width: 600px; margin: 0 0 18px; }
+  .btn { display: inline-block; background: #fff; color: var(--accent); padding: 10px 20px; border-radius: 6px; text-decoration: none; font-weight: 600; text-shadow: none; }
+  .btn:hover { background: var(--accent-soft); }
+  .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 12px; margin: 0 0 12px; }
   .stats div { background: #fff; border: 1px solid var(--line); border-radius: 8px; padding: 14px; }
   .stats b { display: block; font-size: 1.7rem; color: var(--accent); }
   .stats span { color: var(--muted); font-size: .9rem; }
+  .gallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(160px, 45%), 1fr)); gap: 8px; margin-top: 14px; }
+  .gallery img { width: 100%; height: auto; aspect-ratio: 1; object-fit: cover; border-radius: 6px; display: block; }
+  .small { font-size: .85rem; }
+</style>
+<style is:global>
+  /* Головна: темна підкладка під фото, щоб шапка не зливалася. */
+  .band .hero a.btn { color: var(--accent); }
 </style>

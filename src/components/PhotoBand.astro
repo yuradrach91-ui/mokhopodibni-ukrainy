@@ -1,0 +1,18 @@
+---
+// Широка смуга з фото на всю ширину сторінки.
+interface Props { src: string; alt: string; height?: string; position?: string }
+const { src, alt, height = '220px', position = 'center' } = Astro.props;
+const base = import.meta.env.BASE_URL.replace(/\/?$/, '/');
+---
+<figure class="band" style={`--h:${height}`}>
+  <img src={`${base}${src}`} alt={alt} style={`object-position:${position}`} loading="eager" />
+  <div class="inner"><slot /></div>
+  <figcaption>Фото: Ольга Аторвін</figcaption>
+</figure>
+<style>
+  .band { position: relative; width: 100vw; margin: -28px 0 28px calc(50% - 50vw); height: var(--h); overflow: hidden; background: #2d3b27; }
+  .band img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .inner { position: absolute; inset: 0; display: flex; align-items: flex-end; }
+  .inner:not(:empty) { background: linear-gradient(to top, rgba(20, 30, 16, .7), rgba(20, 30, 16, .15) 55%, transparent); }
+  figcaption { position: absolute; right: 10px; bottom: 6px; font-size: .72rem; color: rgba(255,255,255,.85); text-shadow: 0 1px 2px rgba(0,0,0,.6); }
+</style>
