@@ -6,7 +6,8 @@ const { names } = Astro.props;
 ---
 <section class="commons" data-names={JSON.stringify(names)} hidden>
   <div class="cg"></div>
-  <p class="muted small cnote">Фото з <a href="https://commons.wikimedia.org">Wikimedia Commons</a>. Натисніть на фото, щоб збільшити; посилання під фото веде на сторінку файлу з повною інформацією.</p>
+  <p class="more-wrap" hidden><button type="button" class="more-btn"></button></p>
+  <p class="muted small cnote">Фото з <a class="cat-link" href="https://commons.wikimedia.org">Wikimedia Commons</a>. Натисніть на фото, щоб збільшити; посилання під фото веде на сторінку файлу з повною інформацією.</p>
   <dialog class="clb" aria-label="Перегляд фото">
     <img alt="" />
     <button type="button" class="lb-btn lb-close" aria-label="Закрити">×</button>
@@ -22,6 +23,9 @@ const { names } = Astro.props;
   .cg :global(img) { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; display: block; }
   .cg :global(figcaption) { font-size: .75rem; color: var(--muted); padding: 5px 8px; line-height: 1.35; }
   .small { font-size: .85rem; }
+  .more-wrap { margin: 12px 0 0; }
+  .more-btn { font: inherit; font-weight: 600; padding: 9px 18px; min-height: 44px; border: 1px solid var(--accent); color: var(--accent); background: #fff; border-radius: 6px; cursor: pointer; }
+  .more-btn:hover { background: var(--accent-soft); }
   .clb { border: 0; padding: 0; background: transparent; max-width: 100vw; max-height: 100vh; width: 100vw; height: 100vh; }
   .clb::backdrop { background: rgba(10, 14, 8, .9); }
   .clb[open] { display: flex; align-items: center; justify-content: center; }
@@ -91,17 +95,30 @@ const { names } = Astro.props;
     const names: string[] = JSON.parse(sec.dataset.names || '[]');
     (async () => {
       let photos: Photo[] = [];
+      let found = '';
       for (const n of names) {
         try { photos = await fromCategory(n); } catch { photos = []; }
+        found = n;
         if (photos.length) break;
       }
       sec.dispatchEvent(new CustomEvent('commons:loaded', { bubbles: true, detail: { count: photos.length } }));
       if (!photos.length) return;
-      photos = interleave(photos).slice(0, 12);
+      photos = interleave(photos);
+      // Посилання на категорію виду на Commons.
+      const catLink = sec.querySelector<HTMLAnchorElement>('.cat-link')!;
+      catLink.href = 'https://commons.wikimedia.org/wiki/Category:' + encodeURIComponent(found.replace(/ /g, '_'));
+      catLink.textContent = `Wikimedia Commons (категорія «${found}»)`;
+      const FIRST = 12;
       const grid = sec.querySelector('.cg')!;
       const cap = (p: Photo) => `Фото: ${esc(p.artist)}, ${p.licenceUrl ? `<a href="${esc(p.licenceUrl)}" target="_blank" rel="noopener">${esc(p.licence)}</a>` : esc(p.licence)} · <a href="${esc(p.page)}" target="_blank" rel="noopener">Wikimedia Commons</a>`;
-      grid.innerHTML = photos.map((p, i) => `<figure><button type="button" data-i="${i}" aria-label="Збільшити фото"><img src="${esc(p.thumb)}" alt="${esc(p.title)}" loading="lazy"></button><figcaption>${cap(p)}</figcaption></figure>`).join('');
+      grid.innerHTML = photos.map((p, i) => `<figure${i >= FIRST ? ' class="extra" hidden' : ''}><button type="button" data-i="${i}" aria-label="Збільшити фото"><img src="${esc(p.thumb)}" alt="${esc(p.title)}" loading="lazy"></button><figcaption>${cap(p)}</figcaption></figure>`).join('');
       sec.hidden = false;
+      if (photos.length > FIRST) {
+        const wrap = sec.querySelector<HTMLElement>('.more-wrap')!, btn = wrap.querySelector('button')!;
+        btn.textContent = `Показати всі фото (${photos.length})`;
+        wrap.hidden = false;
+        btn.addEventListener('click', () => { grid.querySelectorAll<HTMLElement>('.extra').forEach((f) => (f.hidden = false)); wrap.hidden = true; });
+      }
       const dlg = sec.querySelector('dialog')!, img = dlg.querySelector('img')!, lc = dlg.querySelector('.lb-cap')!;
       let cur = 0;
       // Якщо велика версія не завантажиться, показуємо мініатюру.
