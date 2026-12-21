@@ -47,7 +47,7 @@ const { names } = Astro.props;
     for (let n = 0; n < 6; n++) {
       const url = 'https://commons.wikimedia.org/w/api.php?' + new URLSearchParams({
         action: 'query', format: 'json', origin: '*', generator: 'categorymembers', gcmtitle: `Category:${name}`,
-        gcmtype: 'file', gcmlimit: '100', prop: 'imageinfo', iiprop: 'url|user|extmetadata|mime', iiurlwidth: '480',
+        gcmtype: 'file', gcmlimit: '100', prop: 'imageinfo', iiprop: 'url|user|extmetadata|mime|size', iiurlwidth: '500',
         iiextmetadatafilter: 'LicenseShortName|LicenseUrl|Artist', ...cont,
       });
       const d = await (await fetch(url)).json();
@@ -65,11 +65,27 @@ const { names } = Astro.props;
       const licence = m.LicenseShortName?.value ?? '';
       if (!FREE.test(licence)) return [];
       return [{
-        thumb: ii.thumburl, big: ii.thumburl.replace(/\/\d+px-/, '/1600px-'), page: ii.descriptionurl,
+        // Wikimedia віддає мініатюри лише стандартних розмірів (500, 1280 тощо), тому для збільшення беремо 1280 px або оригінал.
+        thumb: ii.thumburl, big: ii.width > 1280 ? ii.thumburl.replace(/\/\d+px-/, '/1280px-') : ii.url, page: ii.descriptionurl,
         licence, licenceUrl: m.LicenseUrl?.value ?? '', artist: strip(m.Artist?.value ?? 'Hermann Schachner') || 'Hermann Schachner',
         title: p.title.replace(/^File:/, ''),
       }];
     }).sort((a, b) => a.title.localeCompare(b.title));
+  }
+
+  // Порядок: спершу по одному фото з кожної серії (зразка), потім решта.
+  // Серію визначаємо за назвою файлу без кінцевого номера, напр. «Tortula muralis (a, 144712-474823)».
+  function interleave(photos: Photo[]): Photo[] {
+    const groups = new Map<string, Photo[]>();
+    for (const p of photos) {
+      const key = p.title.replace(/[\s_-]*\d+\.\w+$/, '');
+      if (!groups.has(key)) groups.set(key, []);
+      groups.get(key)!.push(p);
+    }
+    const out: Photo[] = [];
+    for (let i = 0; out.length < photos.length; i++)
+      for (const g of groups.values()) if (g[i]) out.push(g[i]);
+    return out;
   }
 
   for (const sec of document.querySelectorAll<HTMLElement>('.commons')) {
@@ -81,13 +97,15 @@ const { names } = Astro.props;
         if (photos.length) break;
       }
       if (!photos.length) return;
-      photos = photos.slice(0, 12);
+      photos = interleave(photos).slice(0, 12);
       const grid = sec.querySelector('.cg')!;
       const cap = (p: Photo) => `Фото: ${esc(p.artist)}, ${p.licenceUrl ? `<a href="${esc(p.licenceUrl)}" target="_blank" rel="noopener">${esc(p.licence)}</a>` : esc(p.licence)} · <a href="${esc(p.page)}" target="_blank" rel="noopener">Wikimedia Commons</a>`;
       grid.innerHTML = photos.map((p, i) => `<figure><button type="button" data-i="${i}" aria-label="Збільшити фото"><img src="${esc(p.thumb)}" alt="${esc(p.title)}" loading="lazy"></button><figcaption>${cap(p)}</figcaption></figure>`).join('');
       sec.hidden = false;
       const dlg = sec.querySelector('dialog')!, img = dlg.querySelector('img')!, lc = dlg.querySelector('.lb-cap')!;
       let cur = 0;
+      // Якщо велика версія не завантажиться, показуємо мініатюру.
+      img.addEventListener('error', () => { if (img.src !== photos[cur].thumb) img.src = photos[cur].thumb; });
       const show = (i: number) => { cur = (i + photos.length) % photos.length; img.src = photos[cur].big; img.alt = photos[cur].title; lc.innerHTML = `${cur + 1} з ${photos.length} · ${cap(photos[cur])}`; };
       grid.querySelectorAll<HTMLButtonElement>('button').forEach((b) => b.addEventListener('click', () => { show(+b.dataset.i!); dlg.showModal(); }));
       dlg.querySelector('.lb-close')!.addEventListener('click', () => dlg.close());
