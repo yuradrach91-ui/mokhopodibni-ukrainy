@@ -104,7 +104,7 @@ const geo = import.meta.env.BASE_URL.replace(/\/?$/, '/') + 'data/ukraine-oblast
     el.addEventListener('wheel', (e) => {
       if (e.shiftKey || e.ctrlKey || e.metaKey) {
         e.preventDefault();
-        const delta = (e.deltaY || e.deltaX) > 0 ? -0.5 : 0.5;
+        const delta = (e.deltaY || e.deltaX) > 0 ? -0.75 : 0.75;
         map.setZoomAround(map.mouseEventToContainerPoint(e as unknown as MouseEvent), map.getZoom() + delta);
         hint.classList.remove('show');
       } else {
