@@ -21,4 +21,6 @@ while True:
     print(len(titles), flush=True)
     if 'continue' not in d: break
     cont = d['continue']; time.sleep(3)
+import os
+os.makedirs(os.path.dirname(out), exist_ok=True)
 open(out, 'w', encoding='utf-8').write('\n'.join(titles) + '\n')

@@ -17,3 +17,4 @@ for (const s of species) {
   if (n) photoCount[s.slug] = n;
 }
 export const photoIndexAvailable = titles.length > 0;
+console.log(`Фото Commons: ${titles.length} файлів, ${Object.keys(photoCount).length} видів із фото`);
