@@ -62,8 +62,9 @@ const eco: [string, string | undefined][] = [
 </section>
 <style>
   .traits h3 { font-size: 1rem; margin: 18px 0 8px; }
-  .ind { display: grid; gap: 8px; }
-  .row { display: grid; grid-template-columns: minmax(150px, 220px) minmax(0, 1fr); gap: 2px 14px; align-items: center; }
+  .ind, dl { background: #fff; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+  .row { display: grid; grid-template-columns: minmax(150px, 220px) minmax(0, 1fr); gap: 2px 14px; align-items: center; padding: 8px 12px; }
+  .row + .row { border-top: 1px solid var(--line); }
   .name { font-weight: 500; }
   .scale { display: flex; gap: 3px; }
   .scale.empty { color: var(--muted); font-size: .9rem; }
@@ -72,9 +73,10 @@ const eco: [string, string | undefined][] = [
   .cell.cur { background: var(--accent); color: #fff; font-weight: 700; }
   .ends { grid-column: 2; display: flex; justify-content: space-between; font-size: .78rem; max-width: 380px; }
   .cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 0 32px; }
-  dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 4px 14px; margin: 0; }
-  dt { color: var(--muted); }
-  dd { margin: 0; }
+  dl { display: grid; grid-template-columns: minmax(0, 45%) minmax(0, 1fr); margin: 0; }
+  dt, dd { margin: 0; padding: 7px 12px; border-top: 1px solid var(--line); }
+  dt:first-of-type, dt:first-of-type + dd { border-top: 0; }
+  dt { color: var(--muted); background: #f6f8f2; border-right: 1px solid var(--line); }
   .small { font-size: .85rem; margin-top: 14px; }
   @media (max-width: 560px) { .row { grid-template-columns: 1fr; } .ends { grid-column: 1; } }
 </style>
