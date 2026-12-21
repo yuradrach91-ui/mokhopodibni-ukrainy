@@ -9,6 +9,7 @@ const geo = import.meta.env.BASE_URL.replace(/\/?$/, '/') + 'data/ukraine-oblast
     <span><i class="sw present"></i>області, де вид наведено в Продромусі</span>
     {gbifKey && <span><i class="sw gbif"></i>знахідки з GBIF (шари вмикаються в правому куті карти)</span>}
   </div>
+  {gbifKey && <p class="gbif-status"></p>}
 </div>
 <style>
   .map-box { margin: 12px 0 4px; }
@@ -16,11 +17,43 @@ const geo = import.meta.env.BASE_URL.replace(/\/?$/, '/') + 'data/ukraine-oblast
   .legend { display: flex; flex-wrap: wrap; gap: 6px 22px; font-size: .88rem; color: var(--muted); margin-top: 8px; }
   .sw { display: inline-block; width: 14px; height: 14px; border-radius: 3px; vertical-align: -2px; margin-right: 6px; }
   .sw.present { background: var(--present); opacity: .75; }
+  .gbif-status { font-size: .88rem; color: var(--muted); margin: 4px 0 0; }
   .sw.gbif { background: #e05a1c; border-radius: 50%; }
 </style>
 <script>
   import L from 'leaflet';
   import 'leaflet/dist/leaflet.css';
+
+  const esc = (v: unknown) => String(v ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+
+  // Записи з координатами для України, до 900 штук (3 запити по 300).
+  async function loadGbif(key: string, group: L.LayerGroup, status: Element) {
+    status.textContent = 'Завантаження знахідок з GBIF…';
+    let n = 0, total = 0;
+    try {
+      for (let offset = 0; offset < 900; offset += 300) {
+        const url = `https://api.gbif.org/v1/occurrence/search?taxonKey=${key}&country=UA&hasCoordinate=true&hasGeospatialIssue=false&limit=300&offset=${offset}`;
+        const d = await (await fetch(url)).json();
+        total = d.count;
+        for (const o of d.results) {
+          const when = o.eventDate ? String(o.eventDate).slice(0, 10) : (o.year ?? 'дата невідома');
+          const who = o.recordedBy ? `<br>Збирач: ${esc(o.recordedBy)}` : '';
+          const where = o.locality ? `<br>${esc(o.locality)}` : '';
+          const acc = o.coordinateUncertaintyInMeters ? `<br>Точність: ±${esc(Math.round(o.coordinateUncertaintyInMeters))} м` : '';
+          L.circleMarker([o.decimalLatitude, o.decimalLongitude], {
+            pane: 'gbif', radius: 4.5, color: '#fff', weight: 1, fillColor: '#e05a1c', fillOpacity: 0.9,
+          }).bindPopup(`<b>${esc(when)}</b>${where}${who}${acc}<br>${esc(o.basisOfRecord === 'PRESERVED_SPECIMEN' ? 'Гербарний зразок' : o.basisOfRecord === 'HUMAN_OBSERVATION' ? 'Спостереження' : o.basisOfRecord)}, ${esc(o.datasetName ?? o.institutionCode ?? '')}<br><a href="https://www.gbif.org/occurrence/${esc(o.key)}" target="_blank" rel="noopener">запис на GBIF</a>`).addTo(group);
+          n++;
+        }
+        if (d.endOfRecords) break;
+      }
+      status.textContent = total === 0
+        ? 'У GBIF немає знахідок цього виду в Україні з координатами.'
+        : `Показано ${n} з ${total} знахідок GBIF в Україні з координатами. Натисніть на точку, щоб побачити деталі.`;
+    } catch {
+      status.textContent = 'Не вдалося завантажити дані з GBIF. Спробуйте оновити сторінку пізніше.';
+    }
+  }
 
   for (const el of document.querySelectorAll<HTMLElement>('.species-map')) {
     const present = new Set<string>(JSON.parse(el.dataset.oblasts || '[]'));
@@ -42,10 +75,11 @@ const geo = import.meta.env.BASE_URL.replace(/\/?$/, '/') + 'data/ukraine-oblast
       overlays['Області (Продромус)'] = layer;
       map.fitBounds(layer.getBounds(), { padding: [6, 6] });
       if (gbif) {
-        overlays['Знахідки GBIF'] = L.tileLayer(
-          `https://api.gbif.org/v2/map/occurrence/density/{z}/{x}/{y}@1x.png?srs=EPSG:3857&style=orange.marker&taxonKey=${gbif}&country=UA`,
-          { attribution: '<a href="https://www.gbif.org">GBIF.org</a>', zIndex: 5 },
-        ).addTo(map);
+        // Точки GBIF: окрема панель над полігонами областей, щоб їх не перекривала заливка.
+        map.createPane('gbif').style.zIndex = '450';
+        const pts = L.layerGroup().addTo(map);
+        overlays['Знахідки GBIF'] = pts;
+        loadGbif(gbif, pts, el.parentElement!.querySelector('.gbif-status')!);
       }
       L.control.layers({ 'OpenStreetMap': base }, overlays, { collapsed: false }).addTo(map);
     });

@@ -1,0 +1,80 @@
+---
+import { INDICATORS, SUBSTRATES, HABITATS, PROPAGULES, label, type Traits } from '../data/traits';
+interface Props { t: Traits; name: string }
+const { t, name } = Astro.props;
+const on = (pairs: [string, string][]) => pairs.filter(([k]) => t[k] === 1).map(([, v]) => v);
+const subs = on(SUBSTRATES), habs = on(HABITATS), props_ = on(PROPAGULES);
+const rows: [string, string | undefined][] = [
+  ['Життєва форма', label('lform', t.lform)],
+  ['Тип росту', label('gform', t.gform)],
+  ['Життєва стратегія', label('lstrat', t.lstrat)],
+  ['Статева система', label('sex', t.sex)],
+  ['Спорофіти', label('sfreq', t.sfreq)],
+  ['Вегетативне розмноження', t.vp === 1 ? (props_.join(', ') || 'є') + (t.vpfreq ? ` (${label('vpfreq', t.vpfreq)})` : '') : t.vp === 0 ? 'немає' : undefined],
+  ['Середній розмір пагона', t.size !== undefined ? `${t.size} мм` : undefined],
+  ['Середній діаметр спор', t.smeand !== undefined ? `${t.smeand} мкм` : undefined],
+];
+const eco: [string, string | undefined][] = [
+  ['Субстрати', subs.join(', ') || undefined],
+  ['Місцезростання', habs.join(', ') || undefined],
+  ['Зв’язок з лісом', label('forest', t.forest)],
+  ['Вплив людини', label('hem_e', t.hem_e)],
+  ['Висоти в Європі', t.lim_low !== undefined && t.lim_up !== undefined ? `${t.lim_low}–${t.lim_up} м н. р. м.` : undefined],
+  ['Біом', label('biome', t.biome)],
+  ['Тип ареалу на сході', label('eastlim', t.eastlim)],
+  ['Червоний список Європи', label('category', t.category)],
+];
+---
+<section class="traits">
+  <h3>Екологічні шкали</h3>
+  <div class="ind">
+    {INDICATORS.map((i) => {
+      const v = t[i.key];
+      return (
+        <div class="row">
+          <div class="name">{i.label}</div>
+          {typeof v === 'number' ? (
+            <div class="scale" title={`${v} з ${i.max}`}>
+              {Array.from({ length: i.max + (i.max === 5 ? 1 : 0) }, (_, n) => {
+                const val = i.max === 5 ? n : n + 1;
+                return <span class:list={{ cell: true, fill: val <= v, cur: val === v }}>{val}</span>;
+              })}
+            </div>
+          ) : (
+            <div class="scale empty">{v === 'x' ? 'індиферентний' : 'немає даних'}</div>
+          )}
+          <div class="ends muted"><span>{i.low}</span><span>{i.high}</span></div>
+        </div>
+      );
+    })}
+  </div>
+  <div class="cols">
+    <div>
+      <h3>Екологія</h3>
+      <dl>{eco.filter(([, v]) => v).map(([k, v]) => (<><dt>{k}</dt><dd>{v}</dd></>))}</dl>
+    </div>
+    <div>
+      <h3>Біологія</h3>
+      <dl>{rows.filter(([, v]) => v).map(([k, v]) => (<><dt>{k}</dt><dd>{v}</dd></>))}</dl>
+    </div>
+  </div>
+  <p class="muted small">Дані для всієї Європи з BET (van Zuijlen et al., 2023){t.betName !== name && <> за назвою <i>{t.betName}</i></>}. Шкали: 1–9 (солестійкість і стійкість до важких металів 0–5).</p>
+</section>
+<style>
+  .traits h3 { font-size: 1rem; margin: 18px 0 8px; }
+  .ind { display: grid; gap: 8px; }
+  .row { display: grid; grid-template-columns: minmax(150px, 220px) minmax(0, 1fr); gap: 2px 14px; align-items: center; }
+  .name { font-weight: 500; }
+  .scale { display: flex; gap: 3px; }
+  .scale.empty { color: var(--muted); font-size: .9rem; }
+  .cell { flex: 1 1 0; max-width: 40px; text-align: center; font-size: .75rem; padding: 3px 0; border-radius: 3px; background: #eef0e9; color: #9aa394; }
+  .cell.fill { background: #b9cfa6; color: #3a4a32; }
+  .cell.cur { background: var(--accent); color: #fff; font-weight: 700; }
+  .ends { grid-column: 2; display: flex; justify-content: space-between; font-size: .78rem; max-width: 380px; }
+  .cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 0 32px; }
+  dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 4px 14px; margin: 0; }
+  dt { color: var(--muted); }
+  dd { margin: 0; }
+  .small { font-size: .85rem; margin-top: 14px; }
+  @media (max-width: 560px) { .row { grid-template-columns: 1fr; } .ends { grid-column: 1; } }
+</style>

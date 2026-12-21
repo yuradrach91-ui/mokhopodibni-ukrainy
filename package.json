@@ -7,7 +7,8 @@
     "dev": "astro dev",
     "build": "astro build",
     "preview": "astro preview",
-    "data": "python3 scripts/build_data.py data/prodromus.csv src/data/species.json"
+    "data": "python3 scripts/build_data.py data/prodromus.csv src/data/species.json",
+    "traits": "python3 scripts/build_traits.py data/betdata.xlsx src/data/species.json src/data/traits.json"
   },
   "keywords": [],
   "author": "",

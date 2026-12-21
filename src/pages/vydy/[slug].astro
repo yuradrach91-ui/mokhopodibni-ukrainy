@@ -3,12 +3,15 @@ import Base from '../../layouts/Base.astro';
 import SpeciesMap from '../../components/SpeciesMap.astro';
 import { species, DIVISIONS, type Species } from '../../data/species';
 import { oblastLabel } from '../../data/geo';
+import SpeciesTraits from '../../components/SpeciesTraits.astro';
+import { traits } from '../../data/traits';
 
 export function getStaticPaths() {
   return species.map((s) => ({ params: { slug: s.slug }, props: { s } }));
 }
 const { s } = Astro.props as { s: Species };
 const base = import.meta.env.BASE_URL.replace(/\/?$/, '/');
+const t = traits[s.slug];
 ---
 <Base title={`${s.name} — ${s.uk}`} description={`${s.name} (${s.uk}): поширення в Україні, екологія, література.`}>
   <p class="crumbs muted">
@@ -29,7 +32,9 @@ const base = import.meta.env.BASE_URL.replace(/\/?$/, '/');
     </p>
   )}
 
-  {s.ecology && (<><h2>Екологія</h2><p>{s.ecology}.</p></>)}
+  <h2>Екологічні характеристики</h2>
+  {s.ecology && <p><strong>В Україні (за Продромусом):</strong> {s.ecology}.</p>}
+  {t ? <SpeciesTraits t={t} name={s.name} /> : <p class="muted">Для цього виду в базі BET даних немає.</p>}
   {s.synonyms && (<><h2>Синоніми</h2><p class="lat">{s.synonyms}</p></>)}
   {s.note && (<><h2>Примітка</h2><p>{s.note}</p></>)}
   <h2>Література</h2>
