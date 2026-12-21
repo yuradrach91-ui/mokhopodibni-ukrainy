@@ -22,7 +22,7 @@ const t = traits[s.slug];
   {s.redbook && <p><span class="tag red">Червона книга України</span></p>}
 
   <h2>Поширення в Україні</h2>
-  <SpeciesMap oblasts={s.oblasts} gbifKey={s.gbifKey} />
+  <SpeciesMap oblasts={s.oblasts} gbifKey={s.gbifKey} name={s.name} />
   <p><strong>Природні регіони:</strong> {s.regions.join(', ')}.</p>
   <p><strong>Області ({s.oblasts.length}):</strong> {s.oblasts.map(oblastLabel).join(', ').replace(/\.$/, '')}.</p>
   {s.gbifKey && (
