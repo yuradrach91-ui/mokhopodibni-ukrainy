@@ -1,0 +1,100 @@
+---
+// Фото виду з Wikimedia Commons (автор Hermann Schachner, вільні ліцензії).
+// Завантажуються в браузері відвідувача з API Commons; якщо фото немає, блок лишається прихованим.
+interface Props { names: string[] }
+const { names } = Astro.props;
+---
+<section class="commons" data-names={JSON.stringify(names)} hidden>
+  <h2>Фото</h2>
+  <div class="cg"></div>
+  <p class="muted small cnote">Фото з <a href="https://commons.wikimedia.org">Wikimedia Commons</a>. Натисніть на фото, щоб збільшити; посилання під фото веде на сторінку файлу з повною інформацією.</p>
+  <dialog class="clb" aria-label="Перегляд фото">
+    <img alt="" />
+    <button type="button" class="lb-btn lb-close" aria-label="Закрити">×</button>
+    <button type="button" class="lb-btn lb-prev" aria-label="Попереднє фото">‹</button>
+    <button type="button" class="lb-btn lb-next" aria-label="Наступне фото">›</button>
+    <p class="lb-cap"></p>
+  </dialog>
+</section>
+<style>
+  .cg { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(190px, 45%), 1fr)); gap: 10px; }
+  .cg :global(figure) { margin: 0; background: #fff; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+  .cg :global(button) { padding: 0; border: 0; background: none; cursor: zoom-in; display: block; width: 100%; }
+  .cg :global(img) { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; display: block; }
+  .cg :global(figcaption) { font-size: .75rem; color: var(--muted); padding: 5px 8px; line-height: 1.35; }
+  .small { font-size: .85rem; }
+  .clb { border: 0; padding: 0; background: transparent; max-width: 100vw; max-height: 100vh; width: 100vw; height: 100vh; }
+  .clb::backdrop { background: rgba(10, 14, 8, .9); }
+  .clb[open] { display: flex; align-items: center; justify-content: center; }
+  .clb img { max-width: 92vw; max-height: 84vh; object-fit: contain; border-radius: 4px; }
+  .lb-btn { position: fixed; background: rgba(255,255,255,.12); color: #fff; border: 0; width: 48px; height: 48px; border-radius: 50%; font-size: 30px; line-height: 1; cursor: pointer; }
+  .lb-btn:hover, .lb-btn:focus-visible { background: rgba(255,255,255,.28); outline: none; }
+  .lb-close { top: 16px; right: 16px; } .lb-prev { left: 16px; top: 50%; transform: translateY(-50%); } .lb-next { right: 16px; top: 50%; transform: translateY(-50%); }
+  .lb-cap { position: fixed; bottom: 8px; left: 0; right: 0; text-align: center; color: rgba(255,255,255,.85); font-size: .85rem; margin: 0; padding: 0 60px; }
+  .lb-cap :global(a) { color: #cfe3bf; }
+</style>
+<script>
+  const AUTHOR = 'HermannSchachner';
+  const FREE = /^(CC0|CC BY|CC-BY|Public domain|PD)/i;
+  const esc = (v: unknown) => String(v ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+  const strip = (html: string) => { const d = document.createElement('div'); d.innerHTML = html; return d.textContent?.trim() ?? ''; };
+  interface Photo { thumb: string; big: string; page: string; licence: string; licenceUrl: string; artist: string; title: string }
+
+  async function fromCategory(name: string): Promise<Photo[]> {
+    // API віддає imageinfo частинами (continue), тож дозбираємо кілька сторінок.
+    const pages: Record<string, any> = {};
+    let cont: Record<string, string> = {};
+    for (let n = 0; n < 6; n++) {
+      const url = 'https://commons.wikimedia.org/w/api.php?' + new URLSearchParams({
+        action: 'query', format: 'json', origin: '*', generator: 'categorymembers', gcmtitle: `Category:${name}`,
+        gcmtype: 'file', gcmlimit: '100', prop: 'imageinfo', iiprop: 'url|user|extmetadata|mime', iiurlwidth: '480',
+        iiextmetadatafilter: 'LicenseShortName|LicenseUrl|Artist', ...cont,
+      });
+      const d = await (await fetch(url)).json();
+      for (const [id, p] of Object.entries(d?.query?.pages ?? {}) as [string, any][]) {
+        pages[id] = pages[id] ?? p;
+        if (p.imageinfo) pages[id].imageinfo = p.imageinfo;
+      }
+      if (!d.continue?.iicontinue) break;
+      cont = d.continue;
+    }
+    return Object.values(pages).flatMap((p) => {
+      const ii = p.imageinfo?.[0];
+      if (!ii || ii.user !== AUTHOR || !/^image\/(jpeg|png|webp)/.test(ii.mime)) return [];
+      const m = ii.extmetadata ?? {};
+      const licence = m.LicenseShortName?.value ?? '';
+      if (!FREE.test(licence)) return [];
+      return [{
+        thumb: ii.thumburl, big: ii.thumburl.replace(/\/\d+px-/, '/1600px-'), page: ii.descriptionurl,
+        licence, licenceUrl: m.LicenseUrl?.value ?? '', artist: strip(m.Artist?.value ?? 'Hermann Schachner') || 'Hermann Schachner',
+        title: p.title.replace(/^File:/, ''),
+      }];
+    }).sort((a, b) => a.title.localeCompare(b.title));
+  }
+
+  for (const sec of document.querySelectorAll<HTMLElement>('.commons')) {
+    const names: string[] = JSON.parse(sec.dataset.names || '[]');
+    (async () => {
+      let photos: Photo[] = [];
+      for (const n of names) {
+        try { photos = await fromCategory(n); } catch { photos = []; }
+        if (photos.length) break;
+      }
+      if (!photos.length) return;
+      photos = photos.slice(0, 12);
+      const grid = sec.querySelector('.cg')!;
+      const cap = (p: Photo) => `Фото: ${esc(p.artist)}, ${p.licenceUrl ? `<a href="${esc(p.licenceUrl)}" target="_blank" rel="noopener">${esc(p.licence)}</a>` : esc(p.licence)} · <a href="${esc(p.page)}" target="_blank" rel="noopener">Wikimedia Commons</a>`;
+      grid.innerHTML = photos.map((p, i) => `<figure><button type="button" data-i="${i}" aria-label="Збільшити фото"><img src="${esc(p.thumb)}" alt="${esc(p.title)}" loading="lazy"></button><figcaption>${cap(p)}</figcaption></figure>`).join('');
+      sec.hidden = false;
+      const dlg = sec.querySelector('dialog')!, img = dlg.querySelector('img')!, lc = dlg.querySelector('.lb-cap')!;
+      let cur = 0;
+      const show = (i: number) => { cur = (i + photos.length) % photos.length; img.src = photos[cur].big; img.alt = photos[cur].title; lc.innerHTML = `${cur + 1} з ${photos.length} · ${cap(photos[cur])}`; };
+      grid.querySelectorAll<HTMLButtonElement>('button').forEach((b) => b.addEventListener('click', () => { show(+b.dataset.i!); dlg.showModal(); }));
+      dlg.querySelector('.lb-close')!.addEventListener('click', () => dlg.close());
+      dlg.querySelector('.lb-prev')!.addEventListener('click', () => show(cur - 1));
+      dlg.querySelector('.lb-next')!.addEventListener('click', () => show(cur + 1));
+      dlg.addEventListener('click', (e) => { if (e.target === dlg) dlg.close(); });
+      dlg.addEventListener('keydown', (e) => { if (e.key === 'ArrowLeft') show(cur - 1); if (e.key === 'ArrowRight') show(cur + 1); });
+    })();
+  }
+</script>
