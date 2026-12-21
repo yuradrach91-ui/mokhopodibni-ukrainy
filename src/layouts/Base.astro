@@ -1,0 +1,68 @@
+---
+interface Props { title: string; description?: string }
+const { title, description = 'Мохоподібні України: види, поширення, картосхеми.' } = Astro.props;
+const base = import.meta.env.BASE_URL.replace(/\/?$/, '/');
+const nav = [
+  ['', 'Головна'],
+  ['pro-mokhopodibni/', 'Про мохоподібні'],
+  ['vydy/', 'Види'],
+  ['dzherela/', 'Джерела'],
+];
+const path = Astro.url.pathname;
+---
+<!doctype html>
+<html lang="uk">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>{title} · Мохоподібні України</title>
+  <meta name="description" content={description} />
+  <link rel="icon" href={`${base}favicon.svg`} type="image/svg+xml" />
+</head>
+<body>
+  <header class="site-header">
+    <div class="wrap header-inner">
+      <a class="logo" href={base}>Мохоподібні України</a>
+      <nav>
+        {nav.map(([href, label]) => {
+          const full = base + href;
+          const active = href === '' ? path === base : path.startsWith(full);
+          return <a href={full} class:list={{ active }}>{label}</a>;
+        })}
+      </nav>
+    </div>
+  </header>
+  <main class="wrap"><slot /></main>
+  <footer class="site-footer">
+    <div class="wrap">
+      Дані про поширення: Вірченко В.М., Нипорко С.О. Продромус спорових рослин України: мохоподібні. Київ: Наукова думка, 2022.
+      Точки знахідок: <a href="https://www.gbif.org">GBIF.org</a>. Основа карти: © учасники OpenStreetMap.
+    </div>
+  </footer>
+</body>
+</html>
+<style is:global>
+  :root {
+    --bg: #fbfaf6; --fg: #1f2a1f; --muted: #5b6b5b; --line: #dfe3d8;
+    --accent: #3f6b35; --accent-soft: #e5eedc; --present: #6f9a4f;
+    font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+    color: var(--fg); background: var(--bg); line-height: 1.55;
+  }
+  body { margin: 0; }
+  .wrap { max-width: 1080px; margin: 0 auto; padding: 0 20px; }
+  a { color: var(--accent); }
+  .site-header { border-bottom: 1px solid var(--line); background: #fff; }
+  .header-inner { display: flex; flex-wrap: wrap; gap: 12px 28px; align-items: center; padding-block: 14px; }
+  .logo { font-weight: 700; font-size: 1.15rem; text-decoration: none; color: var(--fg); }
+  nav { display: flex; flex-wrap: wrap; gap: 18px; }
+  nav a { text-decoration: none; color: var(--muted); }
+  nav a.active, nav a:hover { color: var(--accent); }
+  main { padding-block: 28px 48px; min-height: 60vh; }
+  h1 { font-size: 1.9rem; line-height: 1.2; margin: 0 0 8px; }
+  h2 { font-size: 1.25rem; margin: 28px 0 10px; }
+  .muted { color: var(--muted); }
+  .tag { display: inline-block; padding: 1px 9px; border-radius: 99px; background: var(--accent-soft); font-size: .85rem; margin: 2px 4px 2px 0; }
+  .tag.red { background: #f6dede; color: #8a2424; }
+  .site-footer { border-top: 1px solid var(--line); padding-block: 20px; font-size: .85rem; color: var(--muted); }
+  i.lat, .lat { font-style: italic; }
+</style>

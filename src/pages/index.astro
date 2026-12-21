@@ -1,0 +1,38 @@
+---
+import Base from '../layouts/Base.astro';
+import { species } from '../data/species';
+const base = import.meta.env.BASE_URL.replace(/\/?$/, '/');
+const n = (d: string) => species.filter((s) => s.division === d).length;
+---
+<Base title="Головна">
+  <section class="hero">
+    <h1>Мохоподібні України</h1>
+    <p class="lead">Відкритий довідник про мохи, печіночники й антоцероти України: їхнє різноманіття, екологію та поширення на картосхемах.</p>
+    <p><a class="btn" href={`${base}vydy/`}>Перейти до переліку видів</a></p>
+  </section>
+  <section class="stats">
+    <div><b>{species.length}</b><span>видів</span></div>
+    <div><b>{n('BRYOPHYTA')}</b><span>мохів</span></div>
+    <div><b>{n('MARCHANTIOPHYTA')}</b><span>печіночників</span></div>
+    <div><b>{n('ANTHOCEROTOPHYTA')}</b><span>антоцероти</span></div>
+    <div><b>{species.filter((s) => s.redbook).length}</b><span>у Червоній книзі</span></div>
+  </section>
+  <section>
+    <h2>Що є на сайті</h2>
+    <ul>
+      <li>сторінка кожного виду з картосхемою поширення за областями;</li>
+      <li>точки знахідок із міжнародної бази <a href="https://www.gbif.org">GBIF</a> на тій самій карті;</li>
+      <li>пошук і фільтри за систематикою, природними регіонами й областями;</li>
+      <li><a href={`${base}pro-mokhopodibni/`}>загальні відомості</a> про мохоподібні.</li>
+    </ul>
+  </section>
+</Base>
+<style>
+  .hero { padding: 24px 0 8px; }
+  .lead { font-size: 1.15rem; max-width: 640px; }
+  .btn { display: inline-block; background: var(--accent); color: #fff; padding: 9px 18px; border-radius: 6px; text-decoration: none; }
+  .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 12px; margin: 24px 0; }
+  .stats div { background: #fff; border: 1px solid var(--line); border-radius: 8px; padding: 14px; }
+  .stats b { display: block; font-size: 1.7rem; color: var(--accent); }
+  .stats span { color: var(--muted); font-size: .9rem; }
+</style>

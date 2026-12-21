@@ -1,0 +1,71 @@
+---
+import Base from '../../layouts/Base.astro';
+import { species, DIVISIONS } from '../../data/species';
+import { OBLASTS, oblastLabel, REGIONS } from '../../data/geo';
+const base = import.meta.env.BASE_URL.replace(/\/?$/, '/');
+const families = [...new Set(species.map((s) => s.family))].sort();
+const sorted = [...species].sort((a, b) => a.name.localeCompare(b.name));
+---
+<Base title="Види" description="Перелік мохоподібних України з фільтрами за систематикою, регіонами й областями.">
+  <h1>Види мохоподібних України</h1>
+  <p class="muted">За Продромусом (2022). Показано <b id="count">{species.length}</b> з {species.length}.</p>
+
+  <form id="filters" class="filters" onsubmit="return false">
+    <input type="search" name="q" placeholder="Пошук: латинська чи українська назва, синонім" />
+    <select name="division"><option value="">Усі відділи</option>
+      {Object.entries(DIVISIONS).map(([k, v]) => <option value={k}>{v}</option>)}</select>
+    <select name="family"><option value="">Усі родини</option>{families.map((f) => <option>{f}</option>)}</select>
+    <select name="region"><option value="">Усі регіони</option>{REGIONS.map((r) => <option>{r}</option>)}</select>
+    <select name="oblast"><option value="">Усі області</option>
+      {Object.keys(OBLASTS).sort((a, b) => OBLASTS[a].localeCompare(OBLASTS[b], 'uk')).map((k) => <option value={k}>{oblastLabel(k)}</option>)}</select>
+    <label class="chk"><input type="checkbox" name="redbook" /> лише Червона книга</label>
+  </form>
+
+  <table class="list">
+    <thead><tr><th>Вид</th><th>Українська назва</th><th>Родина</th><th>Областей</th></tr></thead>
+    <tbody>
+      {sorted.map((s) => (
+        <tr data-q={`${s.name} ${s.uk} ${s.synonyms}`.toLowerCase()} data-division={s.division} data-family={s.family}
+            data-regions={s.regions.join('|')} data-oblasts={s.oblasts.join('|')} data-redbook={s.redbook ? '1' : ''}>
+          <td><a class="lat" href={`${base}vydy/${s.slug}/`}>{s.name}</a>{s.redbook && <span class="tag red" title="Червона книга України">ЧКУ</span>}</td>
+          <td>{s.uk}</td><td>{s.family}</td><td class="num">{s.oblasts.length}</td>
+        </tr>
+      ))}
+    </tbody>
+  </table>
+</Base>
+<style>
+  .filters { display: flex; flex-wrap: wrap; gap: 8px; margin: 16px 0; }
+  .filters input[type=search] { flex: 1 1 260px; }
+  .filters input, .filters select { font: inherit; padding: 6px 8px; border: 1px solid var(--line); border-radius: 6px; background: #fff; }
+  .chk { display: flex; align-items: center; gap: 6px; }
+  .list { width: 100%; border-collapse: collapse; font-size: .95rem; }
+  .list th, .list td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line); }
+  .list th { font-weight: 600; background: var(--accent-soft); position: sticky; top: 0; }
+  .num { text-align: right; }
+  .tag { margin-left: 6px; font-size: .75rem; }
+</style>
+<script>
+  const form = document.getElementById('filters') as HTMLFormElement;
+  const rows = [...document.querySelectorAll<HTMLTableRowElement>('.list tbody tr')];
+  const count = document.getElementById('count')!;
+  // «Полісся» охоплює й «Західне Полісся», але «Степ» не охоплює «Лісостеп».
+  const regionMatch = (regs: string, r: string) => regs.split('|').some((x) => x === r || x.endsWith(' ' + r));
+  function apply() {
+    const f = new FormData(form);
+    const q = String(f.get('q') || '').trim().toLowerCase();
+    let n = 0;
+    for (const tr of rows) {
+      const d = tr.dataset;
+      const ok = (!q || d.q!.includes(q))
+        && (!f.get('division') || d.division === f.get('division'))
+        && (!f.get('family') || d.family === f.get('family'))
+        && (!f.get('region') || regionMatch(d.regions!, String(f.get('region'))))
+        && (!f.get('oblast') || d.oblasts!.split('|').includes(String(f.get('oblast'))))
+        && (!f.get('redbook') || d.redbook === '1');
+      tr.hidden = !ok; if (ok) n++;
+    }
+    count.textContent = String(n);
+  }
+  form.addEventListener('input', apply);
+</script>
