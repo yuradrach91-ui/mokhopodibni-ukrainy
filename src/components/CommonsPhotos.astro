@@ -5,7 +5,6 @@ interface Props { names: string[] }
 const { names } = Astro.props;
 ---
 <section class="commons" data-names={JSON.stringify(names)} hidden>
-  <h2>Фото</h2>
   <div class="cg"></div>
   <p class="muted small cnote">Фото з <a href="https://commons.wikimedia.org">Wikimedia Commons</a>. Натисніть на фото, щоб збільшити; посилання під фото веде на сторінку файлу з повною інформацією.</p>
   <dialog class="clb" aria-label="Перегляд фото">
@@ -96,6 +95,7 @@ const { names } = Astro.props;
         try { photos = await fromCategory(n); } catch { photos = []; }
         if (photos.length) break;
       }
+      sec.dispatchEvent(new CustomEvent('commons:loaded', { bubbles: true, detail: { count: photos.length } }));
       if (!photos.length) return;
       photos = interleave(photos).slice(0, 12);
       const grid = sec.querySelector('.cg')!;

@@ -33,27 +33,89 @@ const lit = (literature as Record<string, unknown[]>)[s.slug] ?? [];
     </p>
   )}
 
-  <CommonsPhotos names={photoNames} />
+  <div class="tabs" role="tablist" aria-label="Розділи сторінки виду">
+    <button type="button" role="tab" id="tab-karta" aria-controls="karta" aria-selected="true">Карта</button>
+    <button type="button" role="tab" id="tab-foto" aria-controls="foto" aria-selected="false">Фото <span class="cnt"></span></button>
+    <button type="button" role="tab" id="tab-ekolohiia" aria-controls="ekolohiia" aria-selected="false">Екологія</button>
+    <button type="button" role="tab" id="tab-literatura" aria-controls="literatura" aria-selected="false">Література{lit.length > 0 && <span class="cnt"> {lit.length}</span>}</button>
+  </div>
 
-  <h2>Поширення в Україні</h2>
-  <SpeciesMap oblasts={s.oblasts} gbifKey={s.gbifKey} name={s.name} lit={lit} />
-  <p><strong>Природні регіони:</strong> {s.regions.join(', ')}.</p>
-  <p><strong>Області ({s.oblasts.length}):</strong> {s.oblasts.map(oblastLabel).join(', ').replace(/\.$/, '')}.</p>
-  {s.gbifKey && (
-    <p class="muted small">
-      Записи GBIF для цієї назви: <a href={`https://www.gbif.org/occurrence/search?taxon_key=${s.gbifKey}&country=UA`}>переглянути на GBIF.org</a>.
-      {s.gbifMatch !== 'EXACT' && ' У GBIF ця назва має інший таксономічний статус, тож точки можуть бути неповними.'}
-    </p>
-  )}
+  <section class="panel" id="karta" role="tabpanel" aria-labelledby="tab-karta">
+    <SpeciesMap oblasts={s.oblasts} gbifKey={s.gbifKey} name={s.name} lit={lit} />
+    <p><strong>Природні регіони:</strong> {s.regions.join(', ')}.</p>
+    <p><strong>Області ({s.oblasts.length}):</strong> {s.oblasts.map(oblastLabel).join(', ').replace(/\.$/, '')}.</p>
+    {s.gbifKey && (
+      <p class="muted small">
+        Записи GBIF для цієї назви: <a href={`https://www.gbif.org/occurrence/search?taxon_key=${s.gbifKey}&country=UA`}>переглянути на GBIF.org</a>.
+        {s.gbifMatch !== 'EXACT' && ' У GBIF ця назва має інший таксономічний статус, тож точки можуть бути неповними.'}
+      </p>
+    )}
+  </section>
 
-  <h2>Екологічні характеристики</h2>
-  {s.ecology && <p><strong>В Україні (за Продромусом):</strong> {s.ecology}.</p>}
-  {t ? <SpeciesTraits t={t} name={s.name} /> : <p class="muted">Для цього виду в базі BET даних немає.</p>}
-  {s.synonyms && (<><h2>Синоніми</h2><p class="lat">{s.synonyms}</p></>)}
-  {s.note && (<><h2>Примітка</h2><p>{s.note}</p></>)}
-  <h2>Література</h2>
-  <p>{s.literature}</p>
-  <p class="muted small">Джерело: Вірченко, Нипорко, 2022 (Продромус спорових рослин України: мохоподібні).</p>
+  <section class="panel" id="foto" role="tabpanel" aria-labelledby="tab-foto" hidden>
+    <p class="nophoto muted">Пошук фото…</p>
+    <CommonsPhotos names={photoNames} />
+  </section>
+
+  <section class="panel" id="ekolohiia" role="tabpanel" aria-labelledby="tab-ekolohiia" hidden>
+    {s.ecology && <p><strong>В Україні (за Продромусом):</strong> {s.ecology}.</p>}
+    {t ? <SpeciesTraits t={t} name={s.name} /> : <p class="muted">Для цього виду в базі BET даних немає.</p>}
+  </section>
+
+  <section class="panel" id="literatura" role="tabpanel" aria-labelledby="tab-literatura" hidden>
+    <h3>Основні джерела</h3>
+    <p>{s.literature}</p>
+    {s.synonyms && (<><h3>Синоніми</h3><p class="lat">{s.synonyms}</p></>)}
+    {s.note && (<><h3>Примітка</h3><p>{s.note}</p></>)}
+    <p class="muted small">За Продромусом спорових рослин України: мохоподібні (Вірченко, Нипорко, 2022).</p>
+    {lit.length > 0 && (
+      <>
+        <h3>Літературні знахідки ({lit.length})</h3>
+        <div class="scroll">
+          <table class="littab">
+            <thead><tr><th>Місцезнаходження</th><th>Місцезростання</th><th>Дата</th><th>Джерело</th></tr></thead>
+            <tbody>
+              {(lit as any[]).map((r) => (
+                <tr><td>{r.loc}</td><td>{r.hab}</td><td>{r.date}</td><td>{r.src}{r.rem && <span class="muted"> {r.rem}</span>}</td></tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </>
+    )}
+  </section>
+
+  <script>
+    {
+      const tabs = [...document.querySelectorAll<HTMLButtonElement>('.tabs [role=tab]')];
+      const select = (id: string, focus = false) => {
+        if (!tabs.some((t) => t.getAttribute('aria-controls') === id)) id = 'karta';
+        for (const t of tabs) {
+          const on = t.getAttribute('aria-controls') === id;
+          t.setAttribute('aria-selected', String(on));
+          t.tabIndex = on ? 0 : -1;
+          document.getElementById(t.getAttribute('aria-controls')!)!.hidden = !on;
+          if (on && focus) t.focus();
+        }
+        // Карта Leaflet у прихованій вкладці не знає свого розміру — повідомляємо після показу.
+        if (id === 'karta') window.dispatchEvent(new Event('resize'));
+      };
+      tabs.forEach((t, i) => {
+        t.addEventListener('click', () => { select(t.getAttribute('aria-controls')!); history.replaceState(null, '', '#' + t.getAttribute('aria-controls')); });
+        t.addEventListener('keydown', (e) => {
+          const d = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
+          if (d) { const n = tabs[(i + d + tabs.length) % tabs.length]; n.click(); n.focus(); }
+        });
+      });
+      select(location.hash.slice(1) || 'karta');
+      window.addEventListener('hashchange', () => select(location.hash.slice(1)));
+      document.addEventListener('commons:loaded', (e) => {
+        const n = (e as CustomEvent).detail.count as number;
+        document.querySelector('#tab-foto .cnt')!.textContent = n ? String(n) : '';
+        document.querySelector('#foto .nophoto')!.textContent = n ? '' : 'Фото цього виду поки немає.';
+      });
+    }
+  </script>
 </Base>
 <style>
   .crumbs { font-size: .9rem; margin: 0 0 10px; }
@@ -61,4 +123,18 @@ const lit = (literature as Record<string, unknown[]>)[s.slug] ?? [];
   .uk { font-size: 1.2rem; margin: 0 0 8px; }
   .tag.rare { background: #fdf0d5; color: #7a4b00; }
   .small { font-size: .88rem; }
+  .tabs { display: flex; flex-wrap: wrap; gap: 4px; border-bottom: 2px solid var(--line); margin: 22px 0 18px; }
+  .tabs button { font: inherit; font-weight: 600; padding: 10px 18px; min-height: 44px; border: 0; background: none; color: var(--muted);
+    border-bottom: 3px solid transparent; margin-bottom: -2px; cursor: pointer; border-radius: 6px 6px 0 0; }
+  .tabs button:hover { color: var(--accent); background: var(--accent-soft); }
+  .tabs button[aria-selected=true] { color: var(--accent); border-bottom-color: var(--accent); }
+  .tabs button:focus-visible { outline: 3px solid var(--accent); outline-offset: -3px; }
+  .cnt { font-weight: 400; font-size: .85em; color: var(--muted); }
+  .panel h3 { font-size: 1.05rem; margin: 18px 0 8px; }
+  .panel h3:first-child { margin-top: 0; }
+  .nophoto:empty { display: none; }
+  .scroll { overflow-x: auto; }
+  .littab { width: 100%; border-collapse: collapse; font-size: .9rem; background: #fff; border: 1px solid var(--line); }
+  .littab th, .littab td { text-align: left; vertical-align: top; padding: 6px 10px; border-bottom: 1px solid var(--line); }
+  .littab th { background: var(--accent-soft); }
 </style>
