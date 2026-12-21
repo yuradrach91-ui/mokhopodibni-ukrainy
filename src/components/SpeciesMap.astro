@@ -12,6 +12,7 @@ const geo = import.meta.env.BASE_URL.replace(/\/?$/, '/') + 'data/ukraine-oblast
     <span><i class="sw inat-u"></i>iNaturalist: ще не підтверджені (вимкнено, вмикається на карті)</span>
   </div>
   <p class="map-status"></p>
+  <p class="map-help">Перетягуйте карту мишею, масштабуйте коліщатком з утиснутим Shift, кнопками +/− або подвійним клацанням.</p>
 </div>
 <style>
   .map-box { margin: 12px 0 4px; }
@@ -22,6 +23,10 @@ const geo = import.meta.env.BASE_URL.replace(/\/?$/, '/') + 'data/ukraine-oblast
   .sw.gbif { background: #e05a1c; }
   .sw.inat { background: #2563b0; }
   .sw.inat-u { border: 2px solid #2563b0; background: #fff; }
+  .species-map :global(.wheel-hint) { position: absolute; inset: 0; z-index: 1000; display: flex; align-items: center; justify-content: center;
+    background: rgba(31, 42, 31, .45); color: #fff; font-size: 1.05rem; text-align: center; padding: 20px; pointer-events: none; opacity: 0; transition: opacity .2s; }
+  .species-map :global(.wheel-hint.show) { opacity: 1; }
+  .map-help { font-size: .85rem; color: var(--muted); margin: 2px 0 0; }
   .map-status { font-size: .88rem; color: var(--muted); margin: 4px 0 0; }
 </style>
 <script>
@@ -36,7 +41,7 @@ const geo = import.meta.env.BASE_URL.replace(/\/?$/, '/') + 'data/ukraine-oblast
     MATERIAL_CITATION: 'Літературне джерело', OCCURRENCE: 'Знахідка',
   };
   const dot = (color: string, hollow = false): L.CircleMarkerOptions => ({
-    pane: 'points', radius: 3, weight: hollow ? 1.5 : 0.6, color: hollow ? color : '#fff',
+    pane: 'points', radius: 4, weight: hollow ? 1.5 : 0.7, color: hollow ? color : '#fff',
     fillColor: hollow ? '#fff' : color, fillOpacity: hollow ? 0.6 : 0.95,
   });
 
@@ -91,6 +96,23 @@ const geo = import.meta.env.BASE_URL.replace(/\/?$/, '/') + 'data/ukraine-oblast
     const status = el.parentElement!.querySelector('.map-status')!;
     const map = L.map(el, { scrollWheelZoom: false, zoomSnap: 0.25, preferCanvas: true }).setView([48.6, 31.2], 6);
     map.createPane('points').style.zIndex = '450'; // точки над заливкою областей
+
+    // Масштаб коліщатком миші лише з Shift (або Ctrl), щоб звичайне прокручування сторінки не чіпляло карту.
+    const hint = L.DomUtil.create('div', 'wheel-hint', el);
+    hint.textContent = 'Щоб змінити масштаб, утримуйте Shift і прокручуйте коліщатко';
+    let hintTimer = 0;
+    el.addEventListener('wheel', (e) => {
+      if (e.shiftKey || e.ctrlKey || e.metaKey) {
+        e.preventDefault();
+        const delta = (e.deltaY || e.deltaX) > 0 ? -0.5 : 0.5;
+        map.setZoomAround(map.mouseEventToContainerPoint(e as unknown as MouseEvent), map.getZoom() + delta);
+        hint.classList.remove('show');
+      } else {
+        hint.classList.add('show');
+        clearTimeout(hintTimer);
+        hintTimer = window.setTimeout(() => hint.classList.remove('show'), 1500);
+      }
+    }, { passive: false });
     const base = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
       maxZoom: 18, opacity: 0.55, attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
     }).addTo(map);
