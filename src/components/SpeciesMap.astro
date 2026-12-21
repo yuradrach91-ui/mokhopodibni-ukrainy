@@ -1,12 +1,13 @@
 ---
-interface Props { oblasts: string[]; gbifKey: number | null; name: string }
-const { oblasts, gbifKey, name } = Astro.props;
+interface Props { oblasts: string[]; gbifKey: number | null; name: string; lit?: unknown[] }
+const { oblasts, gbifKey, name, lit = [] } = Astro.props;
 const geo = import.meta.env.BASE_URL.replace(/\/?$/, '/') + 'data/ukraine-oblasts.geojson';
 ---
 <div class="map-box">
-  <div class="species-map" data-oblasts={JSON.stringify(oblasts)} data-gbif={gbifKey ?? ''} data-name={name} data-geo={geo}></div>
+  <div class="species-map" data-oblasts={JSON.stringify(oblasts)} data-gbif={gbifKey ?? ''} data-name={name} data-geo={geo} data-lit={JSON.stringify(lit)}></div>
   <div class="legend">
     <span><i class="sw present"></i>області, де вид наведено в Продромусі</span>
+    {lit.length > 0 && <span><i class="sw lit"></i>літературні знахідки ({lit.length}; Зеров, Партика, 1975)</span>}
     {gbifKey && <span><i class="sw gbif"></i>GBIF: гербарії, публікації, бази даних</span>}
     <span><i class="sw inat"></i>iNaturalist: підтверджені спостереження</span>
     <span><i class="sw inat-u"></i>iNaturalist: ще не підтверджені (вимкнено, вмикається на карті)</span>
@@ -21,6 +22,7 @@ const geo = import.meta.env.BASE_URL.replace(/\/?$/, '/') + 'data/ukraine-oblast
   .sw { display: inline-block; width: 12px; height: 12px; border-radius: 50%; vertical-align: -1px; margin-right: 6px; }
   .sw.present { background: var(--present); opacity: .75; border-radius: 3px; }
   .sw.gbif { background: #e05a1c; }
+  .sw.lit { background: #7b3fa0; }
   .sw.inat { background: #2563b0; }
   .sw.inat-u { border: 2px solid #2563b0; background: #fff; }
   .species-map :global(.wheel-hint) { position: absolute; inset: 0; z-index: 1000; display: flex; align-items: center; justify-content: center;
@@ -91,6 +93,27 @@ const geo = import.meta.env.BASE_URL.replace(/\/?$/, '/') + 'data/ukraine-oblast
     return d.total_results as number;
   }
 
+  interface Lit { lat: number; lon: number; unc: number | null; loc: string; date: string; hab: string; rem: string; who: string; src: string; name: string; checked: boolean }
+  // Літературні знахідки, прив'язані до координат (вбудовані в сторінку під час збірки).
+  function addLiterature(recs: Lit[], group: L.LayerGroup, map: L.Map) {
+    let ring: L.Circle | null = null;
+    for (const r of recs) {
+      const m = L.circleMarker([r.lat, r.lon], { ...dot('#7b3fa0'), radius: 4.5 })
+        .bindPopup(`<b>${esc(r.loc)}</b>` +
+          (r.hab ? `<br>${esc(r.hab)}` : '') +
+          (r.who ? `<br>Збирач: ${esc(r.who)}` : '') +
+          (r.date ? `<br>Дата: ${esc(r.date)}` : '') +
+          (r.name && r.name !== '' ? `<br>У джерелі: <i>${esc(r.name)}</i>` : '') +
+          (r.rem ? `<br><span style="color:#666">${esc(r.rem)}</span>` : '') +
+          `<br>Джерело: ${esc(r.src)}` +
+          (r.unc ? `<br>Точність прив'язки: ±${esc(r.unc >= 1000 ? r.unc / 1000 + ' км' : r.unc + ' м')}` : '') +
+          (r.checked ? '' : '<br><span style="color:#a05a00">Координати визначено за назвою населеного пункту, потребують перевірки.</span>'))
+        .addTo(group);
+      m.on('popupopen', () => { if (r.unc) ring = L.circle([r.lat, r.lon], { radius: r.unc, color: '#7b3fa0', weight: 1, fillOpacity: 0.08, pane: 'points' }).addTo(map); });
+      m.on('popupclose', () => { ring?.remove(); ring = null; });
+    }
+  }
+
   for (const el of document.querySelectorAll<HTMLElement>('.species-map')) {
     const present = new Set<string>(JSON.parse(el.dataset.oblasts || '[]'));
     const status = el.parentElement!.querySelector('.map-status')!;
@@ -118,6 +141,12 @@ const geo = import.meta.env.BASE_URL.replace(/\/?$/, '/') + 'data/ukraine-oblast
     }).addTo(map);
     map.attributionControl.addAttribution('<a href="https://www.gbif.org">GBIF.org</a>, <a href="https://www.inaturalist.org">iNaturalist</a>');
     const control = L.control.layers({ OpenStreetMap: base }, {}, { collapsed: false }).addTo(map);
+    const lit: Lit[] = JSON.parse(el.dataset.lit || '[]');
+    if (lit.length) {
+      const litLayer = L.layerGroup().addTo(map);
+      addLiterature(lit, litLayer, map);
+      control.addOverlay(litLayer, 'Література');
+    }
     const gbifOther = L.layerGroup().addTo(map), inat = L.layerGroup().addTo(map), inatU = L.layerGroup();
 
     fetch(el.dataset.geo!).then((r) => r.json()).then((fc) => {
