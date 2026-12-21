@@ -9,6 +9,7 @@
     "preview": "astro preview",
     "data": "python3 scripts/build_data.py data/prodromus.csv src/data/species.json",
     "literature": "python3 scripts/build_literature.py",
+    "rarity": "python3 scripts/build_rarity.py data/rarity/boiko-2010.txt",
     "traits": "python3 scripts/build_traits.py data/betdata.xlsx src/data/species.json src/data/traits.json"
   },
   "keywords": [],
