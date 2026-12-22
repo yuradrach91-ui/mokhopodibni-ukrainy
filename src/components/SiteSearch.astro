@@ -1,0 +1,67 @@
+---
+// Пошук виду в шапці сайту з підказками (латинська, українська назва чи синонім).
+const base = import.meta.env.BASE_URL.replace(/\/?$/, '/');
+---
+<div class="ss" data-base={base}>
+  <input type="search" class="ss-in" placeholder="Знайти вид…" aria-label="Знайти вид" autocomplete="off"
+         role="combobox" aria-expanded="false" aria-controls="ss-list" aria-autocomplete="list" />
+  <ul class="ss-list" id="ss-list" role="listbox" hidden></ul>
+</div>
+<style>
+  .ss { position: relative; margin-left: auto; flex: 0 1 300px; min-width: 200px; }
+  .ss-in { width: 100%; box-sizing: border-box; font: inherit; font-size: 16px; padding: 7px 12px; border: 1px solid var(--line); border-radius: 6px; background: #fff; }
+  .ss-in:focus { outline: 2px solid var(--accent); outline-offset: 0; border-color: var(--accent); }
+  .ss-list { position: absolute; z-index: 2000; top: calc(100% + 4px); left: 0; right: 0; min-width: 360px; max-height: 60vh; overflow-y: auto;
+    margin: 0; padding: 4px 0; list-style: none; background: #fff; border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 8px 24px rgba(0,0,0,.12); }
+  .ss-list :global(li) { padding: 7px 12px; cursor: pointer; line-height: 1.3; }
+  .ss-list :global(li[aria-selected=true]), .ss-list :global(li:hover) { background: var(--accent-soft); }
+  .ss-list :global(i) { color: var(--fg); }
+  .ss-list :global(small) { display: block; color: var(--muted); font-size: .82rem; }
+  .ss-list :global(.empty) { color: var(--muted); cursor: default; }
+  @media (max-width: 700px) { .ss { flex-basis: 100%; margin-left: 0; } }
+</style>
+<script>
+  for (const box of document.querySelectorAll<HTMLElement>('.ss')) {
+    const base = box.dataset.base!;
+    const input = box.querySelector<HTMLInputElement>('.ss-in')!;
+    const list = box.querySelector<HTMLUListElement>('.ss-list')!;
+    let rows: string[][] | null = null, hits: string[][] = [], active = -1;
+    const esc = (v: string) => v.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+    const load = async () => { rows ??= await (await fetch(base + 'search-index.json')).json(); };
+    const go = (slug: string) => { location.href = `${base}vydy/${slug}/`; };
+    const close = () => { list.hidden = true; input.setAttribute('aria-expanded', 'false'); active = -1; };
+    const render = () => {
+      list.innerHTML = hits.length
+        ? hits.map(([slug, name, uk, syn], i) => `<li role="option" id="ss-${i}" data-slug="${slug}" aria-selected="${i === active}"><i>${esc(name)}</i> — ${esc(uk)}${syn ? `<small>${esc(syn)}</small>` : ''}</li>`).join('')
+        : '<li class="empty">Нічого не знайдено</li>';
+      list.hidden = false; input.setAttribute('aria-expanded', 'true');
+      input.setAttribute('aria-activedescendant', active >= 0 ? `ss-${active}` : '');
+      list.querySelector('[aria-selected=true]')?.scrollIntoView({ block: 'nearest' });
+    };
+    const search = async () => {
+      const q = input.value.trim().toLowerCase();
+      if (q.length < 2) return close();
+      await load();
+      // Спершу ті, що починаються з запиту, далі збіг на початку слова, далі будь-де (зокрема в синонімах).
+      const tiers: string[][][] = [[], [], []];
+      for (const r of rows!) {
+        const n = r[1].toLowerCase(), u = r[2].toLowerCase(), s = r[3].toLowerCase();
+        if (n.startsWith(q) || u.startsWith(q)) tiers[0].push(r);
+        else if (n.includes(' ' + q) || u.includes(' ' + q)) tiers[1].push(r);
+        else if (n.includes(q) || u.includes(q) || s.includes(q)) tiers[2].push(r);
+      }
+      hits = tiers.flat().slice(0, 12); active = hits.length ? 0 : -1; render();
+    };
+    input.addEventListener('focus', load, { once: true });
+    input.addEventListener('input', search);
+    input.addEventListener('keydown', (e) => {
+      if (list.hidden) return;
+      if (e.key === 'ArrowDown') { active = Math.min(active + 1, hits.length - 1); render(); e.preventDefault(); }
+      else if (e.key === 'ArrowUp') { active = Math.max(active - 1, 0); render(); e.preventDefault(); }
+      else if (e.key === 'Enter' && hits[active]) { go(hits[active][0]); e.preventDefault(); }
+      else if (e.key === 'Escape') close();
+    });
+    list.addEventListener('mousedown', (e) => { const li = (e.target as HTMLElement).closest('li[data-slug]') as HTMLElement | null; if (li) go(li.dataset.slug!); });
+    input.addEventListener('blur', () => setTimeout(close, 150));
+  }
+</script>
