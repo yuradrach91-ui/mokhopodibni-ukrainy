@@ -93,7 +93,7 @@ const geo = import.meta.env.BASE_URL.replace(/\/?$/, '/') + 'data/ukraine-oblast
     return d.total_results as number;
   }
 
-  interface Lit { lat: number; lon: number; unc: number | null; loc: string; date: string; hab: string; rem: string; who: string; src: string; name: string; checked: boolean }
+  interface Lit { lat: number; lon: number; unc: number | null; loc: string; date: string; hab: string; rem: string; who: string; src: string; name: string; checked: boolean; re?: string }
   // Літературні знахідки, прив'язані до координат (вбудовані в сторінку під час збірки).
   function addLiterature(recs: Lit[], group: L.LayerGroup, map: L.Map) {
     let ring: L.Circle | null = null;
@@ -104,6 +104,7 @@ const geo = import.meta.env.BASE_URL.replace(/\/?$/, '/') + 'data/ukraine-oblast
           (r.who ? `<br>Збирач: ${esc(r.who)}` : '') +
           (r.date ? `<br>Дата: ${esc(r.date)}` : '') +
           (r.name && r.name !== '' ? `<br>У джерелі: <i>${esc(r.name)}</i>` : '') +
+          (r.re ? `<br><span style="color:#7b3fa0">${esc(r.re)}</span>` : '') +
           (r.rem ? `<br><span style="color:#666">${esc(r.rem)}</span>` : '') +
           `<br>Джерело: ${esc(r.src)}` +
           (r.unc ? `<br>Точність прив'язки: ±${esc(r.unc >= 1000 ? r.unc / 1000 + ' км' : r.unc + ' м')}` : '') +

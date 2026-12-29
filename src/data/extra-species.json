@@ -1,0 +1,22 @@
+[
+ {
+  "slug": "campylophyllopsis-sommerfeltii",
+  "name": "Campylophyllopsis sommerfeltii",
+  "author": "(Myrin) Ochyra",
+  "uk": "Кампілофілопсіс Зоммерфельта",
+  "division": "BRYOPHYTA",
+  "cls": "BRYOPSIDA",
+  "order": "Hypnales",
+  "family": "Amblystegiaceae",
+  "synonyms": "Campylium sommerfeltii (Myrin) Lange",
+  "ecology": "",
+  "regions": [],
+  "oblasts": [],
+  "literature": "Зеров, Партика, 1975.",
+  "note": "У Продромусі (Вірченко, Нипорко, 2022) окремо не наводиться: «Campylium sommerfeltii auct.» там віднесено до синонімів Campylophyllopsis calcarea. У чеклісті мохоподібних Європи (Hodgetts et al., 2020) це самостійний вид, тому на сайті його подано окремо. Поширення за областями ще не узагальнене.",
+  "redbook": false,
+  "gbifKey": 11065640,
+  "gbifMatch": "EXACT",
+  "extra": true
+ }
+]
