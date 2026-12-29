@@ -2,6 +2,10 @@
 import csv, json, re, sys, urllib.request, urllib.parse, concurrent.futures as cf
 src, out = sys.argv[1], sys.argv[2]
 rows = list(csv.DictReader(open(src, encoding='utf-8')))
+# Кириличні літери-двійники в латинських назвах (із PDF) ламають пошук і зіставлення назв.
+LAT = str.maketrans('аеіоосСАЕІОРТНКМВХрху', 'aeioocCAEIOPTHKMBXpxy')
+for r in rows:
+    for f in ('відділ', 'клас', 'порядок', 'родина', 'вид', 'автор', 'синоніми'): r[f] = r[f].translate(LAT)
 def slug(n): return re.sub(r'[^a-z0-9]+', '-', n.lower()).strip('-')
 def gbif(name):
     q = urllib.parse.urlencode({'name': name, 'kingdom': 'Plantae', 'strict': 'true'})
