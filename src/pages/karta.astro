@@ -21,17 +21,25 @@ const fmt = (n: number) => n.toLocaleString('uk');
     <button type="button" id="clear">Скинути</button>
   </form>
 
+  <div id="picked" class="picked" hidden>
+    <span>На карті лише <b class="lat" id="pname"></b><span id="pinfo"></span></span>
+    <a id="plink" href={`${base}vydy/`}>Сторінка виду</a>
+    <button type="button" id="pback">Назад до переліку</button>
+    <button type="button" id="pclear">Показати всі види</button>
+  </div>
   <div id="allmap" data-base={base} data-labels={JSON.stringify(Object.fromEntries(codes.map((k) => [k, oblastLabel(k)])))}></div>
   <div class="legend" role="group" aria-label="Джерела точок">
     <label><input type="checkbox" data-src={SRC.lit} checked /><i class="sw lit"></i>Література ({fmt(recordCount(SRC.lit))})</label>
     <label><input type="checkbox" data-src={SRC.gbif} checked /><i class="sw gbif"></i>GBIF ({fmt(recordCount(SRC.gbif))})</label>
     <label><input type="checkbox" data-src={SRC.inat} checked /><i class="sw inat"></i>iNaturalist, підтверджені ({fmt(recordCount(SRC.inat))})</label>
-    <span class="ramp"><span id="lo">0</span><i></i><span id="hi">0</span> видів в області за Продромусом</span>
+    <span class="ramp" id="pramp" hidden><i class="one"></i>області, де вид наведено в Продромусі</span>
+    <span class="ramp" id="ramp"><span id="lo">0</span><i></i><span id="hi">0</span> видів в області за Продромусом</span>
   </div>
   <p class="note">Більша точка означає більше видів у цьому місці. Знахідки GBIF та iNaturalist станом на {gbifDate.split('-').reverse().join('.')}. Область цих точок визначено за координатами й узагальненими межами.</p>
 
   <h2 id="ttl" aria-live="polite">Завантаження даних…</h2>
   <p id="sum" class="muted"></p>
+  <p class="muted hint">Натисніть на назву виду, щоб залишити на карті лише його точки. Стрілка поруч веде на сторінку виду.</p>
   <div class="tools">
     <label class="chk" id="newwrap" hidden><input type="checkbox" id="onlynew" /> лише види, яких Продромус для цієї області не наводить</label>
     <button type="button" id="csv" disabled>Завантажити таблицю (CSV)</button>
@@ -67,6 +75,14 @@ const fmt = (n: number) => n.toLocaleString('uk');
   .sw.lit { background: #7b3fa0; } .sw.gbif { background: #e05a1c; } .sw.inat { background: #2563b0; }
   .ramp { color: var(--muted); }
   .ramp i { display: inline-block; width: 90px; height: 11px; margin: 0 6px; border: 1px solid var(--line); vertical-align: -1px; background: linear-gradient(90deg, #f1f5e6, #4f7f35); }
+  .ramp .one { width: 14px; background: #4f7f35; opacity: .65; margin-left: 0; }
+  .ramp[hidden], .picked[hidden] { display: none; }
+  .picked { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; padding: 8px 12px; margin-bottom: 8px; border-radius: 8px; background: var(--accent-soft); scroll-margin-top: 10px; }
+  .picked > span { flex: 1 1 260px; }
+  .hint { font-size: .9rem; margin: 0 0 10px; }
+  .list :global(.pick) { border: 0; background: none; padding: 0; font: inherit; font-style: italic; color: var(--accent); text-decoration: underline; text-align: left; cursor: pointer; }
+  .list :global(.go) { display: inline-block; padding: 0 7px; text-decoration: none; }
+  .list :global(tr.on) { background: var(--accent-soft); }
   .note { font-size: .85rem; color: var(--muted); margin: 6px 0 0; }
   #sum { margin: 0 0 10px; }
   .tools { display: flex; flex-wrap: wrap; gap: 10px 20px; align-items: center; margin-bottom: 10px; }
@@ -111,6 +127,7 @@ const fmt = (n: number) => n.toLocaleString('uk');
   let rows: Row[] = [], places: Place[] = [], out: Out[] = [], areas: L.GeoJSON, zoomed: string | null = null;
   let perOblast: Record<string, number> = {}, maxCount = 0;
   let sort = 'name', dir = 1;
+  let picked: number | null = null; // вид, вибраний у таблиці: на карті лишаються тільки його точки
 
   const get = (k: string) => String(new FormData(form).get(k) ?? '');
   const mix = (t: number) => `rgb(${[[241, 79], [245, 127], [230, 53]].map(([a, b]) => Math.round(a + (b - a) * t)).join(',')})`;
@@ -150,21 +167,30 @@ const fmt = (n: number) => n.toLocaleString('uk');
     $('prodh').textContent = oblast ? 'Продромус' : 'Областей';
     $('ttl').textContent = oblast ? `${labels[oblast]}: ${kinds(out.length)}` : `Уся Україна: ${kinds(out.length)}`;
     if (only) out = extra;
+    if (picked !== null && !out.some((o) => o.s.i === picked)) picked = null; // вид відсіяли фільтри
 
     // Більші точки малюємо першими, щоб не закривали менших.
     points.clearLayers();
-    const keep = only ? new Set(extra.map((o) => o.s.i)) : null;
+    const keep = picked !== null ? new Set([picked]) : only ? new Set(extra.map((o) => o.s.i)) : null;
     const shown = keep ? vis.map(([p, r]) => { const f = r.filter((x) => keep.has(x[0])); return [p, f, new Set(f.map((x) => x[0])).size] as [Place, Rec[], number]; }).filter((v) => v[2]) : vis;
     const nPts = shown.reduce((n, v) => n + v[1].length, 0);
     $('sum').textContent = (oblast ? `Продромус (2022) наводить для області ${kinds(listed)}. ${extra.length ? `Лише за точками на карті тут відомо ще ${kinds(extra.length)}. ` : ''}` : '')
       + `На карті ${plural(nPts, 'знахідка', 'знахідки', 'знахідок')} у ${plural(shown.length, 'точці', 'точках', 'точках')}.`;
+    const one = picked === null ? null : rows[picked];
+    $('picked').hidden = $('pramp').hidden = !one;
+    $('ramp').hidden = !!one;
+    if (one) {
+      $('pname').textContent = one.name;
+      $('pinfo').textContent = (oblast ? `, ${labels[oblast]}` : '') + (nPts ? `: ${plural(nPts, 'знахідка', 'знахідки', 'знахідок')}` : ': точок із координатами немає');
+      $<HTMLAnchorElement>('plink').href = `${base}vydy/${one.slug}/`;
+    }
     for (const [p, recs, n] of shown.sort((a, b) => b[2] - a[2])) {
-      L.circleMarker([p[1], p[2]], { renderer: canvas, pane: 'points', radius: Math.min(10, 2.6 + Math.sqrt(n) * 0.75), weight: 0.7, color: '#fff', fillColor: COLORS[p[0]], fillOpacity: 0.8 })
+      L.circleMarker([p[1], p[2]], { renderer: canvas, pane: 'points', radius: one ? 5 : Math.min(10, 2.6 + Math.sqrt(n) * 0.75), weight: 0.7, color: '#fff', fillColor: COLORS[p[0]], fillOpacity: 0.8 })
         .bindPopup(() => popup(p, recs), { maxWidth: 340 }).addTo(points);
     }
 
     perOblast = {};
-    for (const s of rows) if (ok[s.i]) for (const o of s.obl) perOblast[o] = (perOblast[o] ?? 0) + 1;
+    for (const s of rows) if (one ? s === one : ok[s.i]) for (const o of s.obl) perOblast[o] = (perOblast[o] ?? 0) + 1;
     const vals = Object.keys(labels).map((k) => perOblast[k] ?? 0);
     const lo = Math.min(...vals); maxCount = Math.max(...vals);
     $('lo').textContent = String(lo); $('hi').textContent = String(maxCount);
@@ -198,7 +224,7 @@ const fmt = (n: number) => n.toLocaleString('uk');
     $('rows').innerHTML = out.map((o) => {
       const prod = !oblast ? String(o.prod) : o.prod ? 'наведено'
         : `<span class="tag new" title="${o.sure ? 'Продромус не наводить цей вид для області, але тут є знахідки' : 'Точка близько до межі області або неточна, тож може належати до сусідньої'}">${o.sure ? 'не наведено' : 'не наведено, область сумнівна'}</span>`;
-      return `<tr><td><a class="lat" href="${base}vydy/${esc(o.s.slug)}/">${esc(o.s.name)}</a>${o.s.red ? '<span class="tag red" title="Червона книга України">ЧКУ</span>' : ''}</td>`
+      return `<tr${o.s.i === picked ? ' class="on"' : ''}><td><button type="button" class="pick" data-i="${o.s.i}" aria-pressed="${o.s.i === picked}" title="Показати на карті">${esc(o.s.name)}</button><a class="go" href="${base}vydy/${esc(o.s.slug)}/" title="Сторінка виду" aria-label="Сторінка виду ${esc(o.s.name)}">→</a>${o.s.red ? '<span class="tag red" title="Червона книга України">ЧКУ</span>' : ''}</td>`
         + `<td class="uk">${esc(o.s.uk)}</td><td class="fam">${esc(o.s.family)}</td><td>${prod}</td>${o.c.map((n) => `<td class="num">${n || ''}</td>`).join('')}</tr>`;
     }).join('') || '<tr><td colspan="7">За цими умовами видів немає.</td></tr>';
     for (const b of document.querySelectorAll<HTMLElement>('[data-sort]')) {
@@ -212,6 +238,23 @@ const fmt = (n: number) => n.toLocaleString('uk');
     const k = b.dataset.sort!;
     if (k === sort) dir = -dir; else { sort = k; dir = k === 'prod' || /^c\d/.test(k) ? -1 : 1; }
     table();
+  });
+  const smooth = (): ScrollBehavior => matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
+  $('rows').addEventListener('click', (e) => {
+    const b = (e.target as HTMLElement).closest<HTMLElement>('.pick');
+    if (!b) return;
+    const i = +b.dataset.i!;
+    picked = picked === i ? null : i;
+    map.closePopup();
+    apply();
+    // Карта вище за таблицю, тож показуємо її одразу.
+    if (picked !== null) $('picked').scrollIntoView({ behavior: smooth(), block: 'start' });
+  });
+  $('pclear').addEventListener('click', () => { picked = null; map.closePopup(); apply(); });
+  $('pback').addEventListener('click', () => {
+    const b = document.querySelector<HTMLElement>('#rows tr.on .pick');
+    b?.scrollIntoView({ behavior: smooth(), block: 'center' });
+    b?.focus({ preventScroll: true });
   });
   $('csv').addEventListener('click', () => {
     const oblast = get('oblast');
@@ -236,7 +279,7 @@ const fmt = (n: number) => n.toLocaleString('uk');
     areas = L.geoJSON(fc, {
       style: { renderer: canvas } as L.PathOptions,
       onEachFeature: (f, l) => {
-        l.bindTooltip(() => `${esc(f.properties.name)}: ${kinds(perOblast[f.properties.code] ?? 0)} за Продромусом`, { sticky: true });
+        l.bindTooltip(() => picked !== null ? `${esc(f.properties.name)}: ${perOblast[f.properties.code] ? 'наведено' : 'не наведено'} в Продромусі` : `${esc(f.properties.name)}: ${kinds(perOblast[f.properties.code] ?? 0)} за Продромусом`, { sticky: true });
         l.on('click', () => { select.value = select.value === f.properties.code ? '' : f.properties.code; apply(); });
       },
     }).addTo(map);
@@ -245,7 +288,7 @@ const fmt = (n: number) => n.toLocaleString('uk');
     let t = 0;
     form.addEventListener('input', () => { clearTimeout(t); t = window.setTimeout(apply, 120); });
     [...srcBoxes, onlyNew].forEach((b) => b.addEventListener('change', apply));
-    $('clear').addEventListener('click', () => { form.reset(); onlyNew.checked = false; srcBoxes.forEach((b) => (b.checked = true)); apply(); });
+    $('clear').addEventListener('click', () => { form.reset(); picked = null; onlyNew.checked = false; srcBoxes.forEach((b) => (b.checked = true)); apply(); });
     apply();
   }).catch((e) => { console.error(e); $('ttl').textContent = 'Не вдалося завантажити дані карти. Оновіть сторінку.'; });
 </script>
