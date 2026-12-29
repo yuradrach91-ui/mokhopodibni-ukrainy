@@ -32,7 +32,7 @@ jobs:
         continue-on-error: true
       - name: Види, для яких є лише фото інших авторів на Commons (жовтий значок)
         run: python3 scripts/fetch_commons_others.py data/commons/hermannschachner.txt data/commons/others.tsv
-        timeout-minutes: 15
+        timeout-minutes: 25
         continue-on-error: true
       - name: Свіжі знахідки з GBIF для загальної карти (якщо недоступний, лишаються збережені)
         run: npm run gbif
