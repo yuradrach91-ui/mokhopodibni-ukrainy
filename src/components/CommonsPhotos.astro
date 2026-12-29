@@ -1,5 +1,6 @@
 ---
-// Фото виду з Wikimedia Commons (автор Hermann Schachner, вільні ліцензії).
+// Фото виду з Wikimedia Commons, вільні ліцензії. Пріоритет — фото Hermann Schachner;
+// якщо його фото для виду немає, показуємо фото інших авторів.
 // Завантажуються в браузері відвідувача з API Commons; якщо фото немає, блок лишається прихованим.
 interface Props { names: string[] }
 const { names } = Astro.props;
@@ -7,6 +8,7 @@ const { names } = Astro.props;
 <section class="commons" data-names={JSON.stringify(names)} hidden>
   <div class="cg"></div>
   <p class="more-wrap" hidden><button type="button" class="more-btn"></button></p>
+  <p class="muted small others" hidden>Фото Hermann Schachner для цього виду на Commons немає, тому показано фото інших авторів. Визначення на них не перевірене.</p>
   <p class="muted small cnote">Фото з <a class="cat-link" href="https://commons.wikimedia.org">Wikimedia Commons</a>. Натисніть на фото, щоб збільшити; посилання під фото веде на сторінку файлу з повною інформацією.</p>
   <dialog class="clb" aria-label="Перегляд фото">
     <img alt="" />
@@ -38,10 +40,10 @@ const { names } = Astro.props;
 </style>
 <script>
   const AUTHOR = 'HermannSchachner';
-  const FREE = /^(CC0|CC BY|CC-BY|Public domain|PD)/i;
+  const FREE = /^(CC0|CC BY|CC-BY|Public domain|PD)/i; // CC BY-SA теж підпадає (з зазначенням автора й ліцензії)
   const esc = (v: unknown) => String(v ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
   const strip = (html: string) => { const d = document.createElement('div'); d.innerHTML = html; return d.textContent?.trim() ?? ''; };
-  interface Photo { thumb: string; big: string; page: string; licence: string; licenceUrl: string; artist: string; title: string }
+  interface Photo { thumb: string; big: string; page: string; licence: string; licenceUrl: string; artist: string; title: string; own: boolean }
 
   async function fromCategory(name: string): Promise<Photo[]> {
     // API віддає imageinfo частинами (continue), тож дозбираємо кілька сторінок.
@@ -63,7 +65,7 @@ const { names } = Astro.props;
     }
     return Object.values(pages).flatMap((p) => {
       const ii = p.imageinfo?.[0];
-      if (!ii || ii.user !== AUTHOR || !/^image\/(jpeg|png|webp)/.test(ii.mime)) return [];
+      if (!ii || !/^image\/(jpeg|png|webp)/.test(ii.mime)) return [];
       const m = ii.extmetadata ?? {};
       const licence = m.LicenseShortName?.value ?? '';
       if (!FREE.test(licence)) return [];
@@ -71,7 +73,7 @@ const { names } = Astro.props;
         // Wikimedia віддає мініатюри лише стандартних розмірів (500, 1280 тощо), тому для збільшення беремо 1280 px або оригінал.
         thumb: ii.thumburl, big: ii.width > 1280 ? ii.thumburl.replace(/\/\d+px-/, '/1280px-') : ii.url, page: ii.descriptionurl,
         licence, licenceUrl: m.LicenseUrl?.value ?? '', artist: strip(m.Artist?.value ?? 'Hermann Schachner') || 'Hermann Schachner',
-        title: p.title.replace(/^File:/, ''),
+        title: p.title.replace(/^File:/, ''), own: ii.user === AUTHOR,
       }];
     }).sort((a, b) => a.title.localeCompare(b.title));
   }
@@ -96,10 +98,17 @@ const { names } = Astro.props;
     (async () => {
       let photos: Photo[] = [];
       let found = '';
+      let others: Photo[] = [], othersCat = '';
       for (const n of names) {
-        try { photos = await fromCategory(n); } catch { photos = []; }
-        found = n;
-        if (photos.length) break;
+        let all: Photo[] = [];
+        try { all = await fromCategory(n); } catch { all = []; }
+        const own = all.filter((p) => p.own);
+        if (own.length) { photos = own; found = n; break; }
+        if (!others.length && all.length) { others = all; othersCat = n; }
+      }
+      if (!photos.length && others.length) {
+        photos = others; found = othersCat;
+        sec.querySelector<HTMLElement>('.others')!.hidden = false;
       }
       sec.dispatchEvent(new CustomEvent('commons:loaded', { bubbles: true, detail: { count: photos.length } }));
       if (!photos.length) return;
