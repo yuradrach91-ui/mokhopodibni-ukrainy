@@ -16,5 +16,13 @@ for (const s of species) {
   const n = names.map((x) => counts.get(x!) ?? 0).find((c) => c > 0) ?? 0;
   if (n) photoCount[s.slug] = n;
 }
+// Види без фото Schachner, але з вільними фото інших авторів (scripts/fetch_commons_others.py).
+const othersPath = 'data/commons/others.tsv';
+export const otherPhotoCount: Record<string, number> = {};
+if (fs.existsSync(othersPath))
+  for (const line of fs.readFileSync(othersPath, 'utf-8').split('\n')) {
+    const [slug, n] = line.split('\t');
+    if (slug && !photoCount[slug]) otherPhotoCount[slug] = +n;
+  }
 export const photoIndexAvailable = titles.length > 0;
-console.log(`Фото Commons: ${titles.length} файлів, ${Object.keys(photoCount).length} видів із фото`);
+console.log(`Фото Commons: ${titles.length} файлів, ${Object.keys(photoCount).length} видів із фото Schachner, ${Object.keys(otherPhotoCount).length} — лише інших авторів`);
