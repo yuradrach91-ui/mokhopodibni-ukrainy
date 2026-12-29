@@ -30,6 +30,10 @@ jobs:
         run: python3 scripts/fetch_commons_index.py data/commons/hermannschachner.txt
         timeout-minutes: 10
         continue-on-error: true
+      - name: Свіжі знахідки з GBIF для загальної карти (якщо недоступний, лишаються збережені)
+        run: npm run gbif
+        timeout-minutes: 10
+        continue-on-error: true
       - run: npm run build
         env:
           SITE_ORIGIN: ${{ steps.pages.outputs.origin }}

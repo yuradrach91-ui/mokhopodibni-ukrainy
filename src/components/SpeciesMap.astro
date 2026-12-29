@@ -25,19 +25,15 @@ const geo = import.meta.env.BASE_URL.replace(/\/?$/, '/') + 'data/ukraine-oblast
   .sw.lit { background: #7b3fa0; }
   .sw.inat { background: #2563b0; }
   .sw.inat-u { border: 2px solid #2563b0; background: #fff; }
-  .species-map :global(.wheel-hint) { position: absolute; inset: 0; z-index: 1000; display: flex; align-items: center; justify-content: center;
-    background: rgba(31, 42, 31, .45); color: #fff; font-size: 1.05rem; text-align: center; padding: 20px; pointer-events: none; opacity: 0; transition: opacity .2s; }
-  .species-map :global(.wheel-hint.show) { opacity: 1; }
   .map-help { font-size: .85rem; color: var(--muted); margin: 2px 0 0; }
   .map-status { font-size: .88rem; color: var(--muted); margin: 4px 0 0; }
 </style>
 <script>
   import L from 'leaflet';
-  import 'leaflet/dist/leaflet.css';
+  import { esc, createMap } from './map-common';
 
   const INAT_GBIF_DATASET = '50c9509d-22c7-4a22-a47d-8c48425ef4a7'; // iNaturalist Research-grade Observations у GBIF
   const INAT_PLACE_UKRAINE = 8860;
-  const esc = (v: unknown) => String(v ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
   const BASIS: Record<string, string> = {
     PRESERVED_SPECIMEN: 'Гербарний зразок', HUMAN_OBSERVATION: 'Спостереження',
     MATERIAL_CITATION: 'Літературне джерело', OCCURRENCE: 'Знахідка',
@@ -118,28 +114,7 @@ const geo = import.meta.env.BASE_URL.replace(/\/?$/, '/') + 'data/ukraine-oblast
   for (const el of document.querySelectorAll<HTMLElement>('.species-map')) {
     const present = new Set<string>(JSON.parse(el.dataset.oblasts || '[]'));
     const status = el.parentElement!.querySelector('.map-status')!;
-    const map = L.map(el, { scrollWheelZoom: false, zoomSnap: 0.25, preferCanvas: true }).setView([48.6, 31.2], 6);
-    map.createPane('points').style.zIndex = '450'; // точки над заливкою областей
-
-    // Масштаб коліщатком миші лише з Shift (або Ctrl), щоб звичайне прокручування сторінки не чіпляло карту.
-    const hint = L.DomUtil.create('div', 'wheel-hint', el);
-    hint.textContent = 'Щоб змінити масштаб, утримуйте Shift і прокручуйте коліщатко';
-    let hintTimer = 0;
-    el.addEventListener('wheel', (e) => {
-      if (e.shiftKey || e.ctrlKey || e.metaKey) {
-        e.preventDefault();
-        const delta = (e.deltaY || e.deltaX) > 0 ? -0.75 : 0.75;
-        map.setZoomAround(map.mouseEventToContainerPoint(e as unknown as MouseEvent), map.getZoom() + delta);
-        hint.classList.remove('show');
-      } else {
-        hint.classList.add('show');
-        clearTimeout(hintTimer);
-        hintTimer = window.setTimeout(() => hint.classList.remove('show'), 1500);
-      }
-    }, { passive: false });
-    const base = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-      maxZoom: 18, opacity: 0.55, attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
-    }).addTo(map);
+    const { map, base } = createMap(el);
     map.attributionControl.addAttribution('<a href="https://www.gbif.org">GBIF.org</a>, <a href="https://www.inaturalist.org">iNaturalist</a>');
     const control = L.control.layers({ OpenStreetMap: base }, {}, { collapsed: false }).addTo(map);
     const lit: Lit[] = JSON.parse(el.dataset.lit || '[]');

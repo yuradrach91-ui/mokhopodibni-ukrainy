@@ -1,0 +1,251 @@
+---
+import Base from '../layouts/Base.astro';
+import { species, DIVISIONS } from '../data/species';
+import { OBLASTS, oblastLabel } from '../data/geo';
+import { gbifDate, recordCount, SRC } from '../data/occurrences';
+const base = import.meta.env.BASE_URL.replace(/\/?$/, '/');
+const families = [...new Set(species.map((s) => s.family))].sort();
+const codes = Object.keys(OBLASTS).sort((a, b) => OBLASTS[a].localeCompare(OBLASTS[b], 'uk'));
+const fmt = (n: number) => n.toLocaleString('uk');
+---
+<Base title="Карта всіх видів" description="Усі знахідки мохоподібних України на одній карті та перелік видів кожної області.">
+  <h1>Карта всіх видів</h1>
+  <p class="muted">Усі знахідки мохоподібних України на одній карті. Виберіть область у списку або клацніть її на карті, щоб побачити, які види там трапляються.</p>
+
+  <form id="mf" class="filters" onsubmit="return false">
+    <select name="oblast" aria-label="Область"><option value="">Уся Україна</option>{codes.map((k) => <option value={k}>{oblastLabel(k)}</option>)}</select>
+    <select name="division" aria-label="Відділ"><option value="">Усі відділи</option>{Object.entries(DIVISIONS).map(([k, v]) => <option value={k}>{v}</option>)}</select>
+    <select name="family" aria-label="Родина"><option value="">Усі родини</option>{families.map((f) => <option>{f}</option>)}</select>
+    <input type="search" name="q" aria-label="Назва виду" placeholder="Вид або рід: латинська чи українська назва" />
+    <label class="chk"><input type="checkbox" name="redbook" /> лише Червона книга</label>
+    <button type="button" id="clear">Скинути</button>
+  </form>
+
+  <div id="allmap" data-base={base} data-labels={JSON.stringify(Object.fromEntries(codes.map((k) => [k, oblastLabel(k)])))}></div>
+  <div class="legend" role="group" aria-label="Джерела точок">
+    <label><input type="checkbox" data-src={SRC.lit} checked /><i class="sw lit"></i>Література ({fmt(recordCount(SRC.lit))})</label>
+    <label><input type="checkbox" data-src={SRC.gbif} checked /><i class="sw gbif"></i>GBIF ({fmt(recordCount(SRC.gbif))})</label>
+    <label><input type="checkbox" data-src={SRC.inat} checked /><i class="sw inat"></i>iNaturalist, підтверджені ({fmt(recordCount(SRC.inat))})</label>
+    <span class="ramp"><span id="lo">0</span><i></i><span id="hi">0</span> видів в області за Продромусом</span>
+  </div>
+  <p class="note">Більша точка означає більше видів у цьому місці. Знахідки GBIF та iNaturalist станом на {gbifDate.split('-').reverse().join('.')}. Область цих точок визначено за координатами й узагальненими межами.</p>
+
+  <h2 id="ttl" aria-live="polite">Завантаження даних…</h2>
+  <p id="sum" class="muted"></p>
+  <div class="tools">
+    <label class="chk" id="newwrap" hidden><input type="checkbox" id="onlynew" /> лише види, яких Продромус для цієї області не наводить</label>
+    <button type="button" id="csv" disabled>Завантажити таблицю (CSV)</button>
+  </div>
+  <div class="scroll">
+    <table class="list">
+      <thead><tr>
+        <th><button type="button" data-sort="name">Вид</button></th>
+        <th class="uk"><button type="button" data-sort="uk">Українська назва</button></th>
+        <th class="fam"><button type="button" data-sort="family">Родина</button></th>
+        <th><button type="button" data-sort="prod" id="prodh">Областей</button></th>
+        <th class="num"><button type="button" data-sort="c0" title="Точок із літератури">Літ.</button></th>
+        <th class="num"><button type="button" data-sort="c1" title="Точок із GBIF">GBIF</button></th>
+        <th class="num"><button type="button" data-sort="c2" title="Підтверджених спостережень iNaturalist">iNat</button></th>
+      </tr></thead>
+      <tbody id="rows"></tbody>
+    </table>
+  </div>
+</Base>
+<style>
+  .filters { display: flex; flex-wrap: wrap; gap: 8px; margin: 16px 0; }
+  .filters input[type=search] { flex: 1 1 240px; }
+  .filters input, .filters select, button { font: inherit; padding: 6px 8px; border: 1px solid var(--line); border-radius: 6px; background: #fff; color: inherit; }
+  .filters select { max-width: 100%; }
+  button { cursor: pointer; }
+  button:hover:not(:disabled) { background: var(--accent-soft); }
+  .chk { display: flex; align-items: center; gap: 6px; }
+  .chk[hidden] { display: none; }
+  #allmap { height: min(620px, 75vh); border: 1px solid var(--line); border-radius: 8px; background: #eef1ea; }
+  .legend { display: flex; flex-wrap: wrap; gap: 6px 22px; font-size: .9rem; margin-top: 8px; }
+  .legend label { cursor: pointer; }
+  .sw { display: inline-block; width: 12px; height: 12px; border-radius: 50%; vertical-align: -1px; margin: 0 6px 0 4px; }
+  .sw.lit { background: #7b3fa0; } .sw.gbif { background: #e05a1c; } .sw.inat { background: #2563b0; }
+  .ramp { color: var(--muted); }
+  .ramp i { display: inline-block; width: 90px; height: 11px; margin: 0 6px; border: 1px solid var(--line); vertical-align: -1px; background: linear-gradient(90deg, #f1f5e6, #4f7f35); }
+  .note { font-size: .85rem; color: var(--muted); margin: 6px 0 0; }
+  #sum { margin: 0 0 10px; }
+  .tools { display: flex; flex-wrap: wrap; gap: 10px 20px; align-items: center; margin-bottom: 10px; }
+  #csv { margin-left: auto; }
+  .scroll { overflow-x: auto; }
+  .list { width: 100%; border-collapse: collapse; font-size: .95rem; }
+  .list th, .list :global(td) { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line); }
+  .list th { background: var(--accent-soft); }
+  .list th button { border: 0; background: none; padding: 0; font-weight: 600; white-space: nowrap; }
+  .list th[aria-sort=ascending] button::after { content: ' ▲'; font-size: .7em; }
+  .list th[aria-sort=descending] button::after { content: ' ▼'; font-size: .7em; }
+  .list .num, .list :global(td.num) { text-align: right; }
+  .list :global(.new) { background: #fdf0d5; color: #7a4b00; }
+  .list :global(.tag) { margin-left: 6px; font-size: .75rem; }
+  #allmap :global(.pl) { max-height: 220px; overflow-y: auto; margin: 6px 0 0; padding-left: 16px; }
+  @media (max-width: 640px) { #allmap { height: 380px; } .list .uk, .list .fam, .list :global(td.uk), .list :global(td.fam) { display: none; } }
+</style>
+<script>
+  import L from 'leaflet';
+  import { esc, createMap } from '../components/map-common';
+
+  type Rec = [number, string, number, 0 | 1];
+  type Place = [number, number, number, string, string, Rec[]];
+  interface Row { i: number; slug: string; name: string; uk: string; division: string; family: string; red: boolean; obl: string[]; q: string }
+  interface Out { s: Row; c: number[]; prod: number; sure: boolean }
+
+  const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+  const el = $('allmap'), base = el.dataset.base!, labels: Record<string, string> = JSON.parse(el.dataset.labels!);
+  const form = $<HTMLFormElement>('mf'), onlyNew = $<HTMLInputElement>('onlynew');
+  const srcBoxes = [...document.querySelectorAll<HTMLInputElement>('[data-src]')];
+  const COLORS = ['#7b3fa0', '#e05a1c', '#2563b0'];
+  const SRC_NAMES = ['Література: Зеров, Партика, 1975', 'GBIF', 'iNaturalist, підтверджені спостереження'];
+  const plural = (n: number, a: string, b: string, c: string) =>
+    `${n.toLocaleString('uk')} ${n % 10 === 1 && n % 100 !== 11 ? a : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? b : c}`;
+  const kinds = (n: number) => plural(n, 'вид', 'види', 'видів');
+
+  const { map } = createMap(el);
+  map.attributionControl.addAttribution('<a href="https://www.gbif.org">GBIF.org</a>, <a href="https://www.inaturalist.org">iNaturalist</a>');
+  const canvas = L.canvas({ pane: 'points', tolerance: 3 });
+  const points = L.layerGroup().addTo(map);
+
+  let rows: Row[] = [], places: Place[] = [], out: Out[] = [], areas: L.GeoJSON, zoomed: string | null = null;
+  let perOblast: Record<string, number> = {}, maxCount = 0;
+  let sort = 'name', dir = 1;
+
+  const get = (k: string) => String(new FormData(form).get(k) ?? '');
+  const mix = (t: number) => `rgb(${[[241, 79], [245, 127], [230, 53]].map(([a, b]) => Math.round(a + (b - a) * t)).join(',')})`;
+
+  function popup(p: Place, recs: Rec[]) {
+    const by = new Map<number, Rec[]>();
+    for (const r of recs) by.set(r[0], [...(by.get(r[0]) ?? []), r]);
+    const items = [...by].sort((a, b) => rows[a[0]].name.localeCompare(rows[b[0]].name)).map(([i, rs]) => {
+      const links = rs.slice(0, 5).map((r) => r[2]
+        ? `<a href="https://www.gbif.org/occurrence/${r[2]}" target="_blank" rel="noopener">${esc(r[1] || 'запис')}</a>` : esc(r[1])).filter(Boolean);
+      return `<li><a href="${base}vydy/${esc(rows[i].slug)}/"><i>${esc(rows[i].name)}</i></a>${links.length ? ` (${links.join(', ')}${rs.length > 5 ? ` та ще ${rs.length - 5}` : ''})` : ''}</li>`;
+    });
+    return `<b>${esc(p[4] || labels[p[3]] || 'Поза контуром областей')}</b><br>${SRC_NAMES[p[0]]}: ${kinds(by.size)}<ul class="pl">${items.join('')}</ul>`;
+  }
+
+  function apply() {
+    const oblast = get('oblast'), q = get('q').trim().toLowerCase(), division = get('division'), family = get('family'), red = !!get('redbook');
+    const srcOn = srcBoxes.map((b) => b.checked);
+    const ok = rows.map((s) => (!q || s.q.includes(q)) && (!division || s.division === division) && (!family || s.family === family) && (!red || s.red));
+
+    const count = rows.map(() => [0, 0, 0]), sure = rows.map(() => false);
+    const vis: [Place, Rec[], number][] = [];
+    for (const p of places) {
+      if (!srcOn[p[0]] || (oblast && p[3] !== oblast)) continue;
+      const recs = p[5].filter((r) => ok[r[0]]);
+      if (!recs.length) continue;
+      for (const r of recs) { count[r[0]][p[0]]++; if (r[3]) sure[r[0]] = true; }
+      vis.push([p, recs, new Set(recs.map((r) => r[0])).size]);
+    }
+
+    out = rows.filter((s, i) => ok[i] && (!oblast || s.obl.includes(oblast) || count[i].some(Boolean)))
+      .map((s) => ({ s, c: count[s.i], prod: oblast ? +s.obl.includes(oblast) : s.obl.length, sure: sure[s.i] }));
+    const extra = oblast ? out.filter((o) => !o.prod) : [];
+    const listed = out.length - extra.length;
+    const only = !!oblast && onlyNew.checked;
+    $('newwrap').hidden = !oblast;
+    $('prodh').textContent = oblast ? 'Продромус' : 'Областей';
+    $('ttl').textContent = oblast ? `${labels[oblast]}: ${kinds(out.length)}` : `Уся Україна: ${kinds(out.length)}`;
+    if (only) out = extra;
+
+    // Більші точки малюємо першими, щоб не закривали менших.
+    points.clearLayers();
+    const keep = only ? new Set(extra.map((o) => o.s.i)) : null;
+    const shown = keep ? vis.map(([p, r]) => { const f = r.filter((x) => keep.has(x[0])); return [p, f, new Set(f.map((x) => x[0])).size] as [Place, Rec[], number]; }).filter((v) => v[2]) : vis;
+    const nPts = shown.reduce((n, v) => n + v[1].length, 0);
+    $('sum').textContent = (oblast ? `Продромус (2022) наводить для області ${kinds(listed)}. ${extra.length ? `Лише за точками на карті тут відомо ще ${kinds(extra.length)}. ` : ''}` : '')
+      + `На карті ${plural(nPts, 'знахідка', 'знахідки', 'знахідок')} у ${plural(shown.length, 'точці', 'точках', 'точках')}.`;
+    for (const [p, recs, n] of shown.sort((a, b) => b[2] - a[2])) {
+      L.circleMarker([p[1], p[2]], { renderer: canvas, pane: 'points', radius: Math.min(10, 2.6 + Math.sqrt(n) * 0.75), weight: 0.7, color: '#fff', fillColor: COLORS[p[0]], fillOpacity: 0.8 })
+        .bindPopup(() => popup(p, recs), { maxWidth: 340 }).addTo(points);
+    }
+
+    perOblast = {};
+    for (const s of rows) if (ok[s.i]) for (const o of s.obl) perOblast[o] = (perOblast[o] ?? 0) + 1;
+    const vals = Object.keys(labels).map((k) => perOblast[k] ?? 0);
+    const lo = Math.min(...vals); maxCount = Math.max(...vals);
+    $('lo').textContent = String(lo); $('hi').textContent = String(maxCount);
+    areas.setStyle((f) => {
+      const code = f!.properties.code, v = perOblast[code] ?? 0;
+      return { color: code === oblast ? '#1f2a1f' : '#4d5a45', weight: code === oblast ? 3 : 0.8, fillOpacity: oblast && code !== oblast ? 0.2 : 0.65,
+        fillColor: mix(maxCount > lo ? (v - lo) / (maxCount - lo) : v ? 1 : 0) };
+    });
+    // Області лежать на тому самому полотні під точками; вибрана — над сусідніми, щоб було видно її контур.
+    if (oblast) areas.eachLayer((l: any) => { if (l.feature.properties.code === oblast) l.bringToBack(); });
+    areas.eachLayer((l: any) => { if (l.feature.properties.code !== oblast) l.bringToBack(); });
+    if (zoomed !== oblast) {
+      const target = oblast ? L.featureGroup(areas.getLayers().filter((l: any) => l.feature.properties.code === oblast)) : areas;
+      map.closePopup();
+      map.fitBounds(target.getBounds(), { padding: [8, 8], animate: zoomed !== null });
+      zoomed = oblast;
+    }
+    const u = new URL(location.href);
+    oblast ? u.searchParams.set('oblast', oblast) : u.searchParams.delete('oblast');
+    history.replaceState(null, '', u);
+    table();
+  }
+
+  const val = (o: Out, k: string): string | number => k === 'prod' ? o.prod : k[0] === 'c' ? o.c[+k[1]] : (o.s as any)[k];
+  function table() {
+    out.sort((a, b) => {
+      const x = val(a, sort), y = val(b, sort);
+      return dir * (typeof x === 'number' ? x - (y as number) : x.localeCompare(y as string, 'uk')) || a.s.name.localeCompare(b.s.name);
+    });
+    const oblast = get('oblast');
+    $('rows').innerHTML = out.map((o) => {
+      const prod = !oblast ? String(o.prod) : o.prod ? 'наведено'
+        : `<span class="tag new" title="${o.sure ? 'Продромус не наводить цей вид для області, але тут є знахідки' : 'Точка близько до межі області або неточна, тож може належати до сусідньої'}">${o.sure ? 'не наведено' : 'не наведено, область сумнівна'}</span>`;
+      return `<tr><td><a class="lat" href="${base}vydy/${esc(o.s.slug)}/">${esc(o.s.name)}</a>${o.s.red ? '<span class="tag red" title="Червона книга України">ЧКУ</span>' : ''}</td>`
+        + `<td class="uk">${esc(o.s.uk)}</td><td class="fam">${esc(o.s.family)}</td><td>${prod}</td>${o.c.map((n) => `<td class="num">${n || ''}</td>`).join('')}</tr>`;
+    }).join('') || '<tr><td colspan="7">За цими умовами видів немає.</td></tr>';
+    for (const b of document.querySelectorAll<HTMLElement>('[data-sort]')) {
+      const th = b.closest('th')!;
+      b.dataset.sort === sort ? th.setAttribute('aria-sort', dir > 0 ? 'ascending' : 'descending') : th.removeAttribute('aria-sort');
+    }
+    $<HTMLButtonElement>('csv').disabled = !out.length;
+  }
+
+  for (const b of document.querySelectorAll<HTMLElement>('[data-sort]')) b.addEventListener('click', () => {
+    const k = b.dataset.sort!;
+    if (k === sort) dir = -dir; else { sort = k; dir = k === 'prod' || /^c\d/.test(k) ? -1 : 1; }
+    table();
+  });
+  $('csv').addEventListener('click', () => {
+    const oblast = get('oblast');
+    const cell = (v: unknown) => `"${String(v).replace(/"/g, '""')}"`;
+    const head = ['Вид', 'Українська назва', 'Відділ', 'Родина', 'Червона книга', oblast ? `Продромус: ${labels[oblast]}` : 'Областей за Продромусом', 'Література, точок', 'GBIF, точок', 'iNaturalist, точок'];
+    const div = Object.fromEntries([...form.querySelectorAll<HTMLOptionElement>('[name=division] option')].map((o) => [o.value, o.text]));
+    const lines = out.map((o) => [o.s.name, o.s.uk, div[o.s.division], o.s.family, o.s.red ? 'так' : '',
+      oblast ? (o.prod ? 'наведено' : o.sure ? 'не наведено' : 'не наведено, область сумнівна') : o.prod, ...o.c]);
+    // BOM і крапка з комою, щоб Excel з українськими налаштуваннями відкривав таблицю правильно.
+    const blob = new Blob(['\ufeff' + [head, ...lines].map((r) => r.map(cell).join(';')).join('\r\n')], { type: 'text/csv;charset=utf-8' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `mokhopodibni-${oblast ? labels[oblast].replace(/ обл\.$/, '') : 'Україна'}.csv`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  });
+
+  Promise.all(['map-data.json', 'data/ukraine-oblasts.geojson'].map((u) => fetch(base + u).then((r) => { if (!r.ok) throw r.status; return r.json(); }))).then(([d, fc]) => {
+    rows = d.species.map((s: any[], i: number) => ({ i, slug: s[0], name: s[1], uk: s[2], division: s[3], family: s[4], red: !!s[5], obl: s[6] ? s[6].split('|') : [], q: `${s[1]} ${s[2]}`.toLowerCase() }));
+    places = d.places;
+    const select = form.elements.namedItem('oblast') as HTMLSelectElement;
+    areas = L.geoJSON(fc, {
+      style: { renderer: canvas } as L.PathOptions,
+      onEachFeature: (f, l) => {
+        l.bindTooltip(() => `${esc(f.properties.name)}: ${kinds(perOblast[f.properties.code] ?? 0)} за Продромусом`, { sticky: true });
+        l.on('click', () => { select.value = select.value === f.properties.code ? '' : f.properties.code; apply(); });
+      },
+    }).addTo(map);
+    const start = new URLSearchParams(location.search).get('oblast');
+    if (start && labels[start]) select.value = start;
+    let t = 0;
+    form.addEventListener('input', () => { clearTimeout(t); t = window.setTimeout(apply, 120); });
+    [...srcBoxes, onlyNew].forEach((b) => b.addEventListener('change', apply));
+    $('clear').addEventListener('click', () => { form.reset(); onlyNew.checked = false; srcBoxes.forEach((b) => (b.checked = true)); apply(); });
+    apply();
+  }).catch((e) => { console.error(e); $('ttl').textContent = 'Не вдалося завантажити дані карти. Оновіть сторінку.'; });
+</script>
